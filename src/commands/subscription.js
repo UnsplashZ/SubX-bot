@@ -5,6 +5,8 @@ const logger = require('../utils/logger');
 const config = require('../config');
 const notificationService = require('../services/notificationService');
 const subscriptionUserMetaCacheService = require('../services/subscriptionUserMetaCacheService');
+const { expandShortUrl } = require('../services/link/shortLinkExpander');
+const { shouldProbeUrl } = require('../services/link/urlRedirectResolver');
 
 function commandLog(level, message, fields = {}) {
     logger.logEvent(level, 'BOT', 'cmd:subscription', message, fields);
@@ -336,9 +338,17 @@ class SubscriptionCommand {
                     try {
                         let seasonId = null;
                         if (/^https?:\/\//i.test(arg)) {
-                            const ssMatch = arg.match(/play\/ss(\d+)/);
-                            const mdMatch = arg.match(/media\/md(\d+)/);
-                            const epMatch = arg.match(/play\/ep(\d+)/);
+                            let targetUrl = arg;
+                            if (!/play\/ss\d+|media\/md\d+|play\/ep\d+/.test(targetUrl)
+                                && shouldProbeUrl(targetUrl, config.linkResolver || {})) {
+                                targetUrl = await expandShortUrl(targetUrl, {
+                                    ...(config.linkResolver || {}),
+                                    scope: 'cmd:subscription'
+                                });
+                            }
+                            const ssMatch = targetUrl.match(/play\/ss(\d+)/);
+                            const mdMatch = targetUrl.match(/media\/md(\d+)/);
+                            const epMatch = targetUrl.match(/play\/ep(\d+)/);
                             if (ssMatch) {
                                 seasonId = ssMatch[1];
                             } else if (mdMatch) {

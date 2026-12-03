@@ -1,67 +1,25 @@
 'use strict'
 
-const https = require('https')
-const logger = require('../../utils/logger')
+const { resolveUrl } = require('./urlRedirectResolver')
+const { extractLinksFromMessage } = require('./linkExtractor')
 
-const shortLinkRegex = /https?:\/\/b23\.tv\/[a-zA-Z0-9]+/
+const shortLinkRegex = /https?:\/\/(?:b23\.tv|bili2233\.cn)\/[a-zA-Z0-9]+/i
 
-function expandShortUrl(shortUrl) {
-    return new Promise((resolve) => {
-        let normalizedShortUrl = String(shortUrl || '')
-        if (!normalizedShortUrl.startsWith('http')) {
-            normalizedShortUrl = `https://${normalizedShortUrl}`
-        }
+function isResolvedLink(url) {
+    return extractLinksFromMessage(url, null, null, { silent: true })
+        .some(descriptor => !['douyin_short', 'xhs_short'].includes(descriptor.type))
+}
 
-        logger.logEvent('info', 'LINK', '', 'short-link-expand-start', {
-            shortUrl: normalizedShortUrl
-        })
-
-        const options = {
-            method: 'HEAD',
-            timeout: 5000,
-            headers: {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-            }
-        }
-
-        const req = https.request(normalizedShortUrl, options, (res) => {
-            if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-                logger.logEvent('info', 'LINK', '', 'short-link-expanded', {
-                    shortUrl: normalizedShortUrl,
-                    expandedUrl: res.headers.location,
-                    statusCode: res.statusCode
-                })
-                resolve(res.headers.location)
-            } else {
-                logger.logEvent('info', 'LINK', '', 'short-link-expand-noop', {
-                    shortUrl: normalizedShortUrl,
-                    statusCode: res.statusCode
-                })
-                resolve(normalizedShortUrl)
-            }
-        })
-
-        req.on('timeout', () => {
-            logger.logEvent('warn', 'LINK', '', 'short-link-expand-timeout', {
-                shortUrl: normalizedShortUrl
-            })
-            req.destroy()
-            resolve(normalizedShortUrl)
-        })
-
-        req.on('error', (error) => {
-            logger.logEvent('error', 'LINK', '', 'short-link-expand-failed', {
-                shortUrl: normalizedShortUrl,
-                error: logger.getErrorMessage(error)
-            })
-            resolve(normalizedShortUrl)
-        })
-
-        req.end()
+function expandShortUrl(shortUrl, options = {}) {
+    const normalized = String(shortUrl || '')
+    return resolveUrl(/^https?:\/\//i.test(normalized) ? normalized : `https://${normalized}`, {
+        stopPredicate: isResolvedLink,
+        ...options
     })
 }
 
 module.exports = {
     shortLinkRegex,
-    expandShortUrl
+    expandShortUrl,
+    isResolvedLink
 }

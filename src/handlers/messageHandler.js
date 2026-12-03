@@ -346,14 +346,6 @@ class MessageHandler {
             }
         }
 
-        const preparedLinks = await linkService.prepareIncomingMessageLinks({
-            rawMessage,
-            messageSegments,
-            groupId,
-            traceContext
-        })
-        rawMessage = preparedLinks.rawMessage
-
         // ========== Command Dispatch ==========
         const permissionUserId = pickPermissionUserId(groupId, actorAuthIds, userId)
         const commandContext = {
@@ -368,6 +360,13 @@ class MessageHandler {
         if (await commandManager.dispatch(commandContext)) {
             return;
         }
+
+        const preparedLinks = await linkService.prepareIncomingMessageLinks({
+            rawMessage,
+            messageSegments,
+            groupId,
+            traceContext
+        })
 
         // ========== Link Processing ==========
         if (preparedLinks.descriptors.length > 0) {

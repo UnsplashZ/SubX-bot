@@ -260,8 +260,7 @@ async function runTests() {
         assert.strictEqual(receivedDescriptors.length, 2, '高层入口应收到原始 descriptors，由 pipeline 负责去重')
     })
 
-    // === 场景 8: prepare 在命令分发前执行，命令命中后不再进入真正链接处理 ===
-    await test('命令消息会先执行 prepare，再由命令分发短路，不进入链接处理', async () => {
+    await test('命令消息直接分发，不进入链接准备和网络探测', async () => {
         const callOrder = []
         linkService.prepareIncomingMessageLinks = async ({ rawMessage }) => {
             callOrder.push(['prepare', rawMessage])
@@ -276,15 +275,14 @@ async function runTests() {
         }
         commandManager.dispatch = async ({ rawMessage }) => {
             callOrder.push(['dispatch', rawMessage])
-            assert.ok(rawMessage.includes('https://www.bilibili.com/video/BVcmd123'))
+            assert.strictEqual(rawMessage, '/命令 https://bili2233.cn/pj4kOE4')
             return true
         }
 
         const ws = makeMockWs()
-        await handler.handleMessage(ws, makeMessageData('/命令 原始文本'))
+        await handler.handleMessage(ws, makeMessageData('/命令 https://bili2233.cn/pj4kOE4'))
         assert.deepStrictEqual(callOrder, [
-            ['prepare', '/命令 原始文本'],
-            ['dispatch', '/命令 原始文本 https://www.bilibili.com/video/BVcmd123']
+            ['dispatch', '/命令 https://bili2233.cn/pj4kOE4']
         ])
         assert.strictEqual(ws._getEmojiActions().length, 0)
     })

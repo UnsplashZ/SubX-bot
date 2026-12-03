@@ -72,6 +72,35 @@ function createTransientTransactionFault(service) {
 }
 
 describe('ConfigService core', () => {
+    it('validates link resolver defaults, bounds, modes and compatibility metadata', () => {
+        const valid = createDefaultConfig()
+        valid.dashboard.jwtSecret = 'resolver-test-secret'
+        assert.deepStrictEqual(valid.linkResolver, {
+            probeUnknownUrls: true,
+            probeMode: 'smart',
+            maxUrlsPerMessage: 3,
+            maxHops: 5,
+            timeoutMs: 3000,
+            ignoredDomains: []
+        })
+        assert.deepStrictEqual(FLAT_KEY_TO_PATH.linkResolver, ['linkResolver'])
+        for (const probeMode of ['smart', 'all', 'whitelist']) {
+            valid.linkResolver.probeMode = probeMode
+            assert.doesNotThrow(() => validateConfig(valid))
+        }
+        for (const [key, value] of [
+            ['probeUnknownUrls', 'yes'], ['probeMode', 'unknown'],
+            ['maxUrlsPerMessage', 0], ['maxUrlsPerMessage', 11], ['maxUrlsPerMessage', 1.5],
+            ['maxHops', 0], ['maxHops', 11], ['timeoutMs', 499], ['timeoutMs', 10001],
+            ['ignoredDomains', [123]]
+        ]) {
+            const invalid = structuredClone(valid)
+            invalid.linkResolver[key] = value
+            assert.throws(() => validateConfig(invalid), error => error.code === 'CONFIG_VALIDATION_ERROR')
+        }
+        assert.deepStrictEqual(require('../../../src/config').linkResolver, createDefaultConfig().linkResolver)
+    })
+
     it('rejects non-canonical or duplicate Dashboard allowed origins', () => {
         for (const origins of [
             ['https://bot.example.com/'],

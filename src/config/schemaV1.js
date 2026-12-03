@@ -240,6 +240,14 @@ const CONFIG_SCHEMA = objectNode({
         autoClean: booleanNode(true, { effects: ['download'] }),
         cleanTimeoutHours: integerNode(6, { minimum: 0, effects: ['download'] })
     }),
+    linkResolver: objectNode({
+        probeUnknownUrls: booleanNode(true, { effects: ['linkResolver'] }),
+        probeMode: stringNode('smart', { enum: ['smart', 'all', 'whitelist'], effects: ['linkResolver'] }),
+        maxUrlsPerMessage: integerNode(3, { minimum: 1, maximum: 10, effects: ['linkResolver'] }),
+        maxHops: integerNode(5, { minimum: 1, maximum: 10, effects: ['linkResolver'] }),
+        timeoutMs: integerNode(3000, { minimum: 500, maximum: 10000, effects: ['linkResolver'] }),
+        ignoredDomains: arrayNode(stringNode(''), [], { effects: ['linkResolver'] })
+    }),
     // 外部平台（抖音 / 小红书）解析与媒体投递配置，各平台默认关闭
     externalParsers: objectNode({
         douyin: objectNode({
@@ -333,6 +341,7 @@ const FLAT_KEY_TO_PATH = Object.freeze({
     xiaohongshuDownloadMaxFileSizeMB: ['externalParsers', 'xiaohongshu', 'downloadMaxFileSizeMB'],
     // 整节点暴露，供 config.externalParsers?.douyin?.enabled 嵌套访问
     externalParsers: ['externalParsers'],
+    linkResolver: ['linkResolver'],
     blacklistedQQs: ['blacklistedQQs'],
     enabledGroups: ['enabledGroups'],
     providerScopedEnabledGroups: ['providerScopedEnabledGroups'],

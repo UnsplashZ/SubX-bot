@@ -253,6 +253,14 @@ describe('douyinShort handler', function () {
 
 describe('expandExternalShortUrl', function () {
     const originalRequest = https.request
+    const dns = require('dns')
+    const originalLookup = dns.promises.lookup
+    const { __resetCachesForTests } = require('../../../src/services/link/urlRedirectResolver')
+
+    beforeEach(function () {
+        __resetCachesForTests()
+        dns.promises.lookup = async () => [{ address: '8.8.8.8', family: 4 }]
+    })
 
     function mockRequest(handler) {
         https.request = handler
@@ -260,6 +268,8 @@ describe('expandExternalShortUrl', function () {
 
     afterEach(function () {
         https.request = originalRequest
+        dns.promises.lookup = originalLookup
+        __resetCachesForTests()
     })
 
     function fakeReq(callback, response) {

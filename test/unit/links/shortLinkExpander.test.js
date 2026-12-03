@@ -2,9 +2,23 @@
 
 const assert = require('assert')
 const https = require('https')
+const dns = require('dns')
 const { expandShortUrl } = require('../../../src/services/link/shortLinkExpander')
+const { __resetCachesForTests } = require('../../../src/services/link/urlRedirectResolver')
 
 describe('shortLinkExpander', function () {
+    const originalLookup = dns.promises.lookup
+
+    beforeEach(function () {
+        __resetCachesForTests()
+        dns.promises.lookup = async () => [{ address: '8.8.8.8', family: 4 }]
+    })
+
+    afterEach(function () {
+        dns.promises.lookup = originalLookup
+        __resetCachesForTests()
+    })
+
     it('非 3xx 时返回原 URL', async function () {
         const originalRequest = https.request
         let requestOptions = null
@@ -16,7 +30,7 @@ describe('shortLinkExpander', function () {
                     return req
                 },
                 end() {
-                    callback({ statusCode: 200, headers: {} })
+                    callback({ statusCode: 200, headers: {}, resume() {} })
                 },
                 destroy() {}
             }
@@ -44,7 +58,7 @@ describe('shortLinkExpander', function () {
                     return req
                 },
                 end() {
-                    callback({ statusCode: 302, headers: { location: 'https://www.bilibili.com/video/BV1ZHiyBkExG' } })
+                    callback({ statusCode: 302, headers: { location: 'https://www.bilibili.com/video/BV1ZHiyBkExG' }, resume() {} })
                 },
                 destroy() {}
             }

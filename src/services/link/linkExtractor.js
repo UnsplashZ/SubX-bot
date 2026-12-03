@@ -34,20 +34,23 @@ function appendUniqueLink(links, link) {
     }
 }
 
-function extractLinksFromMessage(rawMessage, groupId, traceContext = null) {
+function extractLinksFromMessage(rawMessage, groupId, traceContext = null, options = {}) {
+    const silent = Boolean(options.silent)
     const startedAt = Date.now()
     const scope = getScope(traceContext)
     if (!rawMessage || typeof rawMessage !== 'string') {
-        logger.logEvent('debug', 'LINK', scope, 'extract-skipped', {
-            groupId,
-            reason: 'invalid_message_type',
-            valueType: typeof rawMessage
-        })
-        runtimeMetricsService.record('linkParsing', {
-            ok: true,
-            durationMs: Date.now() - startedAt,
-            latest: '跳过'
-        })
+        if (!silent) {
+            logger.logEvent('debug', 'LINK', scope, 'extract-skipped', {
+                groupId,
+                reason: 'invalid_message_type',
+                valueType: typeof rawMessage
+            })
+            runtimeMetricsService.record('linkParsing', {
+                ok: true,
+                durationMs: Date.now() - startedAt,
+                latest: '跳过'
+            })
+        }
         return []
     }
 
@@ -66,15 +69,17 @@ function extractLinksFromMessage(rawMessage, groupId, traceContext = null) {
         || checkStr.includes('xiaohongshu.com')
 
     if (!hasBilibiliDomain && !hasExternalPlatformDomain) {
-        logger.logEvent('debug', 'LINK', scope, 'extract-skipped', {
-            groupId,
-            reason: 'domain_not_found'
-        })
-        runtimeMetricsService.record('linkParsing', {
-            ok: true,
-            durationMs: Date.now() - startedAt,
-            latest: '无链接'
-        })
+        if (!silent) {
+            logger.logEvent('debug', 'LINK', scope, 'extract-skipped', {
+                groupId,
+                reason: 'domain_not_found'
+            })
+            runtimeMetricsService.record('linkParsing', {
+                ok: true,
+                durationMs: Date.now() - startedAt,
+                latest: '无链接'
+            })
+        }
         return []
     }
 
@@ -106,15 +111,17 @@ function extractLinksFromMessage(rawMessage, groupId, traceContext = null) {
         }
     }
 
-    logger.logEvent('info', 'LINK', scope, 'extract', {
-        groupId,
-        count: links.length
-    })
-    runtimeMetricsService.record('linkParsing', {
-        ok: true,
-        durationMs: Date.now() - startedAt,
-        latest: links.length > 0 ? `解析 ${links.length} 个` : '无链接'
-    })
+    if (!silent) {
+        logger.logEvent('info', 'LINK', scope, 'extract', {
+            groupId,
+            count: links.length
+        })
+        runtimeMetricsService.record('linkParsing', {
+            ok: true,
+            durationMs: Date.now() - startedAt,
+            latest: links.length > 0 ? `解析 ${links.length} 个` : '无链接'
+        })
+    }
     return links
 }
 
