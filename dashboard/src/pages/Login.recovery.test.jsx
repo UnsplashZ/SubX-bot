@@ -23,8 +23,8 @@ function renderLogin() {
 describe('Login recovery navigation', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('navigates an authenticated recovery session directly to Settings', async () => {
-    login.mockResolvedValue({ token: 'redacted', recoveryRequired: true, redirectPath: '/settings' })
+  it.each([{ recoveryRequired: true }, { redirectPath: '/settings' }])('navigates to Settings for %j', async (recovery) => {
+    login.mockResolvedValue({ token: 'redacted', ...recovery })
     renderLogin()
     fireEvent.change(screen.getByLabelText('密码'), { target: { value: 'admin-password' } })
     fireEvent.click(screen.getByRole('button', { name: '登录' }))

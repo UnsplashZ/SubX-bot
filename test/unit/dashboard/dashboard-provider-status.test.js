@@ -1,90 +1,69 @@
-#!/usr/bin/env node
 'use strict'
 
-const assert = require('assert')
-const express = require('express')
+const assert = require('node:assert/strict')
+const { randomUUID } = require('node:crypto')
+const { tmpdir } = require('node:os')
+const { mock } = require('node:test')
+const jwt = require('jsonwebtoken')
 const request = require('supertest')
-
+const config = require('../../../src/config')
+const { buildApplication } = require('../../../src/dashboard/server')
+const OfficialProvider = require('../../../src/providers/qq/officialProvider')
+const OfficialIdStore = require('../../../src/providers/qq/official/idStore')
 const qqRuntime = require('../../../src/providers/qq/runtime')
-const dashboardServer = require('../../../src/dashboard/server')
-const systemRouter = require('../../../src/dashboard/routes/api/modules/system')
 
-describe('dashboard provider status', () => {
-    afterEach(() => {
-        qqRuntime.clearCurrentProvider()
+describe('Dashboard provider status', () => {
+    const api = request(buildApplication())
+    const detail = '/api/qq-provider/status'
+    const secret = randomUUID()
+    const clientSecret = randomUUID()
+    const accessToken = randomUUID()
+    const group = { groupOpenId: 'group-openid', fullMessageEnabled: true }
+    const provider = new OfficialProvider({
+        config: {
+            qqOfficialAppId: 'fixture-app', qqOfficialClientSecret: clientSecret, napcatTempPath: tmpdir()
+        },
+        idStore: new OfficialIdStore({ snapshot: { groups: [group] } })
     })
 
-    it('public status includes only low-sensitive provider summary', () => {
-        qqRuntime.setCurrentProvider({
-            id: 'official',
-            getStatus() {
-                return {
-                    id: 'official',
-                    name: 'QQ Official',
-                    connectionState: 'ready',
-                    token: {
-                        configured: true,
-                        tokenTtlSeconds: 100,
-                        clientSecret: '[REDACTED]'
-                    },
-                    gateway: {
-                        state: 'ready'
-                    },
-                    idStore: {
-                        groups: [{ groupOpenId: 'group-openid' }]
-                    },
-                    recentErrors: [{ message: 'boom' }]
-                }
-            }
-        })
+    before(() => {
+        provider.gateway.emit('state', 'ready')
+        provider.tokenManager.accessToken = accessToken
+        provider.tokenManager.expiresAt = Date.now() + 600_000
+        provider.recordError(new Error('rate_limited'), 'send_group')
+        mock.getter(config, 'jwtSecret', () => secret)
+        mock.method(qqRuntime.providerRuntimeManager, 'getCurrentProvider', () => provider)
+    })
+    after(() => mock.reset())
 
-        const payload = dashboardServer.buildStatusPayload()
-        const text = JSON.stringify(payload)
-        assert.equal(payload.components.qqProvider, 'ok')
-        assert.equal(payload.qqProvider.id, 'official')
-        assert.equal(payload.qqProvider.name, 'QQ Official')
-        assert.equal(payload.qqProvider.connectionState, 'ready')
-        assert.equal(payload.qqProvider.token, undefined)
-        assert.equal(payload.qqProvider.recentErrors, undefined)
-        assert.equal(payload.qqProvider.idStore, undefined)
-        assert.ok(!text.includes('raw-secret'))
-        assert.ok(!text.includes('group-openid'))
-        assert.ok(!text.includes('QQBot '))
+    it('serves only the provider summary publicly', async () => {
+        const { body, text } = await api.get('/api/status').expect(200)
+        assert.equal(body.components.qqProvider, 'ok')
+        assert.deepEqual(body.qqProvider, {
+            id: 'official', name: 'QQ Official', connectionState: 'ready', readyState: 1,
+            resourceGeneration: 0, releaseEpoch: null
+        })
+        for (const value of [clientSecret, accessToken, group.groupOpenId, 'rate_limited']) {
+            assert.ok(!text.includes(value))
+        }
     })
 
-    it('protected provider status returns detailed provider state without raw credentials', async () => {
-        qqRuntime.setCurrentProvider({
-            id: 'official',
-            getStatus() {
-                return {
-                    id: 'official',
-                    connectionState: 'ready',
-                    token: {
-                        configured: true,
-                        tokenTtlSeconds: 100
-                    },
-                    gateway: {
-                        state: 'ready'
-                    },
-                    idStore: {
-                        groups: [{ groupOpenId: 'group-openid', fullMessageEnabled: true }]
-                    },
-                    recentErrors: [{ source: 'send_group', message: 'rate_limited' }]
-                }
-            }
-        })
-        const app = express()
-        app.use('/api', systemRouter)
+    it('rejects missing and invalid bearer tokens on the detail route', async () => {
+        await api.get(detail).expect(401)
+        await api.get(detail).auth('invalid', { type: 'bearer' }).expect(401)
+    })
 
-        const res = await request(app).get('/api/qq-provider/status')
-        const text = JSON.stringify(res.body)
-
-        assert.equal(res.status, 200)
-        assert.equal(res.body.provider.id, 'official')
-        assert.equal(res.body.provider.idStore.groups[0].groupOpenId, 'group-openid')
-        assert.equal(res.body.provider.recentErrors[0].source, 'send_group')
-        assert.ok(!text.includes('clientSecret'))
-        assert.ok(!text.includes('access_token'))
-        assert.ok(!text.includes('QQBot '))
+    it('serves authenticated diagnostics and omits the configured credentials', async () => {
+        const token = jwt.sign({ role: 'admin' }, secret, { expiresIn: '1h' })
+        const { body, text } = await api.get(detail).auth(token, { type: 'bearer' }).expect(200)
+        const status = body.provider
+        assert.equal(status.id, 'official')
+        assert.equal(status.token.configured, true)
+        assert.ok(status.token.tokenTtlSeconds > 0)
+        assert.deepEqual(status.idStore.groups.map(({ groupOpenId }) => groupOpenId), [group.groupOpenId])
+        assert.deepEqual(status.recentErrors.map(({ source, message }) => [source, message]), [['send_group', 'rate_limited']])
+        for (const value of [clientSecret, accessToken, 'clientSecret', 'access_token', 'QQBot ']) {
+            assert.ok(!text.includes(value))
+        }
     })
 })

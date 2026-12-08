@@ -1,239 +1,86 @@
 'use strict'
 
-const assert = require('assert')
-const express = require('express')
-const request = require('supertest')
-const jwt = require('jsonwebtoken')
-
-const originalSetInterval = global.setInterval
-global.setInterval = (...args) => {
-    const timer = originalSetInterval(...args)
-    if (timer && typeof timer.unref === 'function') {
-        timer.unref()
-    }
-    return timer
-}
-const apiRouter = require('../../../src/dashboard/routes/api')
-global.setInterval = originalSetInterval
-
+const assert = require('node:assert/strict')
+const { mock } = require('node:test')
 const config = require('../../../src/config')
-const subscriptionService = require('../../../src/services/subscriptionService')
+const subscriptions = require('../../../src/services/subscriptionService')
+const { useGroupApi } = require('../../tools/dashboard-group-api')
 
-const originals = {
-    getSubscriptionsByGroup: subscriptionService.getSubscriptionsByGroup,
-    getFollowingsForGroup: subscriptionService.getFollowingsForGroup,
-    save: config.save,
-    patch: config.patch,
-    getSnapshot: config.getSnapshot,
-    getStatus: config.getStatus,
-    jwtSecret: config.jwtSecret,
-    bot: global.bot,
-}
+describe('Dashboard API @all routes', () => {
+    const api = useGroupApi()
+    const targets = '/api/groups/1000/atall-targets'
+    const settings = '/api/groups/1000/config'
+    const postConfig = (body) => api.admin.post(settings).send(body)
 
-const originalGroupConfigs = JSON.parse(JSON.stringify(config.groupConfigs || {}))
-let configGeneration = 1
-
-function overwriteGroupConfigs(next) {
-    const groupConfigs = config.__getMutableCompatStateForTests().groupConfigs || {}
-    for (const key of Object.keys(groupConfigs)) {
-        delete groupConfigs[key]
-    }
-    Object.assign(groupConfigs, next)
-}
-
-function restoreAll() {
-    subscriptionService.getSubscriptionsByGroup = originals.getSubscriptionsByGroup
-    subscriptionService.getFollowingsForGroup = originals.getFollowingsForGroup
-    config.save = () => {}
-    config.__getMutableCompatStateForTests().jwtSecret = originals.jwtSecret
-    config.save = originals.save
-    config.patch = originals.patch
-    config.getSnapshot = originals.getSnapshot
-    config.getStatus = originals.getStatus
-
-    overwriteGroupConfigs(originalGroupConfigs)
-
-    if (originals.bot) {
-        global.bot = originals.bot
-    } else {
-        delete global.bot
-    }
-}
-
-function buildToken() {
-    return jwt.sign(
-        { role: 'admin', timestamp: Date.now() },
-        config.jwtSecret,
-        { expiresIn: '1h' }
-    )
-}
-
-describe('Dashboard API @all routes', function () {
-    let app
-    let token
-
-    before(function () {
-        app = express()
-        app.use(express.json())
-        app.use('/api', apiRouter)
+    beforeEach(() => {
+        global.bot.groupList.set('1000', { group_name: 'Test Group' })
+        let generation = 1
+        mock.method(config, 'getSnapshot', () => ({ groupConfigs: structuredClone(api.groupConfigs) }))
+        mock.method(config, 'patch', async (operations, { expectedGeneration }) => {
+            assert.equal(expectedGeneration, generation)
+            const [{ value }] = operations
+            assert.deepEqual(operations, [{ op: 'set', path: ['groupConfigs', '1000'], value }])
+            api.groupConfigs['1000'] = value
+            return { documentGeneration: ++generation }
+        })
     })
 
-    beforeEach(function () {
-        restoreAll()
-        config.save = () => {}
-        config.__getMutableCompatStateForTests().jwtSecret = 'dashboard-atall-test-secret'
-        configGeneration = 1
-        config.getSnapshot = () => ({
-            groupConfigs: JSON.parse(JSON.stringify(config.groupConfigs || {})),
-            enabledGroups: [...(config.enabledGroups || [])],
-            providerScopedEnabledGroups: JSON.parse(JSON.stringify(config.providerScopedEnabledGroups || {}))
-        })
-        config.getStatus = () => ({
-            documentGeneration: configGeneration,
-            effectiveGeneration: configGeneration,
-            fingerprint: `public-${configGeneration}`
-        })
-        config.patch = async (operations) => {
-            for (const operation of operations) {
-                if (operation.path[0] === 'groupConfigs') {
-                    if (operation.op === 'remove') delete config.__getMutableCompatStateForTests().groupConfigs[operation.path[1]]
-                    else config.__getMutableCompatStateForTests().groupConfigs[operation.path[1]] = JSON.parse(JSON.stringify(operation.value))
-                }
-            }
-            configGeneration += 1
-            return {
-                documentGeneration: configGeneration,
-                effectiveGeneration: configGeneration,
-                generation: configGeneration,
-                applied: operations.map((operation) => operation.path.join('.')),
-                reloaded: ['groups'],
-                deploymentApplyRequired: [],
-                warnings: []
-            }
-        }
-        token = buildToken()
-        global.bot = {
-            groupList: new Map([
-                ['1000', { group_name: 'Test Group' }]
-            ])
-        }
+    it('requires authentication for reading targets and writing group settings', async () => {
+        await api.anonymous.get(targets).expect(401)
+        await api.anonymous.post(settings).send({ expectedGeneration: 1 }).expect(401)
     })
 
-    after(function () {
-        restoreAll()
-    })
-
-    it('GET /api/groups/:id/atall-targets 返回去重后的 UID 列表并标记同步分组命中', async function () {
-        overwriteGroupConfigs({
-            '1000': {
-                cookieSyncGroupNames: ['游戏', '科技']
-            }
-        })
-
-        subscriptionService.getSubscriptionsByGroup = async () => ({
-            users: [
-                { uid: '10', name: 'Manual10' },
-                { uid: 10, name: 'DuplicatedShouldBeIgnored' },
-                { uid: 'bad_uid', name: 'InvalidUid' }
-            ],
-            bangumis: []
-        })
-
-        subscriptionService.getFollowingsForGroup = async () => ([
-            { mid: '20', uname: 'Cookie20', biliGroups: ['科技'] },
+    it('deduplicates UIDs, merges following tags and marks sync group matches', async () => {
+        api.groupConfigs['1000'] = { cookieSyncGroupNames: ['游戏', '科技'] }
+        mock.method(subscriptions, 'getSubscriptionsByGroup', async () => ({ users: [
+            { uid: '10', name: 'Manual10' }, { uid: 10, name: 'Duplicate' }, { uid: 'bad_uid' }
+        ] }))
+        mock.method(subscriptions, 'getFollowingsForGroup', async () => [
+            { mid: '20', uname: 'Cookie20', biliGroups: ['娱乐'] },
             { uid: 21, name: 'Cookie21', biliGroups: ['其他'] },
-            { id: '20', name: 'Cookie20Dup', biliGroups: ['娱乐'] },
-            { uid: 'abc', name: 'InvalidCookieUid', biliGroups: ['科技'] }
+            { id: '20', name: 'Duplicate', biliGroups: ['科技'] },
+            { uid: 'abc', biliGroups: ['科技'] }
         ])
 
-        const res = await request(app)
-            .get('/api/groups/1000/atall-targets')
-            .set('Authorization', `Bearer ${token}`)
-
-        assert.strictEqual(res.status, 200)
-        assert.deepStrictEqual(res.body.syncGroupNames, ['游戏', '科技'])
-        assert.deepStrictEqual(res.body.manualUsers, [{ uid: '10', name: 'Manual10' }])
-
-        assert.strictEqual(Array.isArray(res.body.cookieUsers), true)
-        assert.strictEqual(res.body.cookieUsers.length, 2)
-
-        const byUid = new Map(res.body.cookieUsers.map(user => [user.uid, user]))
-        assert.strictEqual(byUid.get('20').matchedSyncGroup, true)
-        assert.strictEqual(byUid.get('21').matchedSyncGroup, false)
-    })
-
-    it('POST /api/groups/:id/config 应规范化 subscriptionAtAllRules', async function () {
-        overwriteGroupConfigs({
-            '1000': {}
+        const { body } = await api.admin.get(targets).expect(200)
+        assert.deepEqual(body, {
+            syncGroupNames: ['游戏', '科技'], manualUsers: [{ uid: '10', name: 'Manual10' }],
+            cookieUsers: [
+                { uid: '20', name: 'Cookie20', biliGroups: ['娱乐', '科技'], matchedSyncGroup: true },
+                { uid: '21', name: 'Cookie21', biliGroups: ['其他'], matchedSyncGroup: false }
+            ]
         })
-
-        const res = await request(app)
-            .post('/api/groups/1000/config')
-            .set('Authorization', `Bearer ${token}`)
-            .send({
-                expectedGeneration: 1,
-                subscriptionAtAllRules: {
-                    sources: { manual: false },
-                    categories: { video: false, unknown: false },
-                    manualDisabledIds: ['123', 123, 'bad', ' 456 '],
-                    cookieSyncDisabledIds: [null, '789', 'oops']
-                }
-            })
-
-        assert.strictEqual(res.status, 200)
-
-        const rules = res.body.config.subscriptionAtAllRules
-        assert.strictEqual(rules.sources.manual, false)
-        assert.strictEqual(rules.sources.cookieSync, true)
-        assert.strictEqual(rules.categories.video, false)
-        assert.strictEqual(rules.categories.live, true)
-        assert.deepStrictEqual(rules.manualDisabledIds, ['123', '456'])
-        assert.deepStrictEqual(rules.cookieSyncDisabledIds, ['789'])
     })
 
-    it('POST /api/groups/:id/config requires expectedGeneration', async function () {
-        overwriteGroupConfigs({ '1000': {} })
-        const res = await request(app)
-            .post('/api/groups/1000/config')
-            .set('Authorization', `Bearer ${token}`)
-            .send({ showId: false })
-
-        assert.strictEqual(res.status, 400)
-        assert.strictEqual(res.body.code, 'CONFIG_EXPECTED_GENERATION_REQUIRED')
+    it('normalizes subscriptionAtAllRules', async () => {
+        const { body } = await postConfig({
+            expectedGeneration: 1,
+            subscriptionAtAllRules: {
+                sources: { manual: false }, categories: { video: false, unknown: false },
+                manualDisabledIds: ['123', 123, 'bad', ' 456 '], cookieSyncDisabledIds: [null, '789', 'oops']
+            }
+        }).expect(200)
+        const rules = body.config.subscriptionAtAllRules
+        assert.deepEqual(rules.sources, { manual: false, cookieSync: true })
+        assert.equal(rules.categories.video, false)
+        assert.equal(rules.categories.live, true)
+        assert.equal(Object.hasOwn(rules.categories, 'unknown'), false)
+        assert.deepEqual(rules.manualDisabledIds, ['123', '456'])
+        assert.deepEqual(rules.cookieSyncDisabledIds, ['789'])
     })
 
-    it('POST /api/groups/:id/config accepts external parser flags and rejects unknown fields', async function () {
-        overwriteGroupConfigs({ '1000': {} })
+    it('requires expectedGeneration', async () => {
+        const { body } = await postConfig({ showId: false }).expect(400)
+        assert.equal(body.code, 'CONFIG_EXPECTED_GENERATION_REQUIRED')
+    })
 
-        const accepted = await request(app)
-            .post('/api/groups/1000/config')
-            .set('Authorization', `Bearer ${token}`)
-            .send({
-                expectedGeneration: 1,
-                douyinEnabled: true,
-                douyinDownloadEnabled: false,
-                xiaohongshuEnabled: true
-            })
-
-        assert.strictEqual(accepted.status, 200)
-        assert.strictEqual(accepted.body.config.douyinEnabled, true)
-        assert.strictEqual(accepted.body.config.douyinDownloadEnabled, false)
-        assert.strictEqual(accepted.body.config.xiaohongshuEnabled, true)
-
-        const unknown = await request(app)
-            .post('/api/groups/1000/config')
-            .set('Authorization', `Bearer ${token}`)
-            .send({ expectedGeneration: 2, unsupportedField: true })
-
-        assert.strictEqual(unknown.status, 400)
-        assert.deepStrictEqual(unknown.body.fields, ['unsupportedField'])
-
-        const invalid = await request(app)
-            .post('/api/groups/1000/config')
-            .set('Authorization', `Bearer ${token}`)
-            .send({ expectedGeneration: 2, xiaohongshuEnabled: 'true' })
-
-        assert.strictEqual(invalid.status, 400)
+    it('accepts external parser flags and rejects unknown or mistyped fields', async () => {
+        const flags = { douyinEnabled: true, douyinDownloadEnabled: false, xiaohongshuEnabled: true }
+        const { body } = await postConfig({ expectedGeneration: 1, ...flags }).expect(200)
+        for (const [key, value] of Object.entries(flags)) assert.equal(body.config[key], value)
+        const unknown = await postConfig({ expectedGeneration: 2, unsupportedField: true }).expect(400)
+        assert.deepEqual(unknown.body.fields, ['unsupportedField'])
+        const invalid = await postConfig({ expectedGeneration: 2, xiaohongshuEnabled: 'true' }).expect(400)
         assert.match(invalid.body.error, /xiaohongshuEnabled/)
     })
 })

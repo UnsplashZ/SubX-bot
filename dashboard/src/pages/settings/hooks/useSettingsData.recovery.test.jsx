@@ -14,10 +14,12 @@ const recoveryStatus = {
   recoveryRequired: { required: true, code: 'CONFIG_RECOVERY_FAILED', reason: 'runtime-reload-failed' }
 }
 
-function installInitialReads() {
+const healthyStatus = { documentGeneration: 4, effectiveGeneration: 4, recoveryRequired: null, pendingRuntimeRecovery: null }
+
+function installInitialReads(status = recoveryStatus) {
   api.get.mockImplementation(async (url) => {
     if (url === '/api/config') return { data: initialConfig }
-    if (url === '/api/config/status') return { data: recoveryStatus }
+    if (url === '/api/config/status') return { data: status }
     if (url === '/api/blacklist/global') return { data: [] }
     if (url === '/api/bili/global-status') return { data: { isLoggedIn: false } }
     if (url === '/api/qq-provider/status') return { data: { provider: null } }
@@ -28,7 +30,7 @@ function installInitialReads() {
 
 describe('useSettingsData recovery interaction', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
+    vi.resetAllMocks()
     installInitialReads()
   })
 
@@ -74,7 +76,6 @@ describe('useSettingsData recovery interaction', () => {
 
     await act(async () => { await result.current.recoverConfig() })
     expect(result.current.recoveryResult).toEqual({ ok: false, code: 'CONFIG_RECOVERY_TOKEN_STALE', phase: 'cleanup' })
-    expect(JSON.stringify(result.current.recoveryResult)).not.toContain('secret=hidden')
 
     api.get.mockImplementation(async (url) => {
       if (url === '/api/config') return { data: { generation: 6 } }
@@ -110,36 +111,23 @@ describe('useSettingsData recovery interaction', () => {
   })
 
   it('does not lock the UI for CONFIG_RELOAD_ERROR after a complete rollback', async () => {
-    api.get.mockImplementation(async (url) => {
-      if (url === '/api/config') return { data: initialConfig }
-      if (url === '/api/config/status') return { data: { documentGeneration: 4, effectiveGeneration: 4, recoveryRequired: null, pendingRuntimeRecovery: null } }
-      if (url === '/api/blacklist/global') return { data: [] }
-      if (url === '/api/bili/global-status') return { data: { isLoggedIn: false } }
-      if (url === '/api/qq-provider/status') return { data: { provider: null } }
-      if (url === '/api/config/migrations') return { data: { migration: null } }
-      throw new Error(`unexpected GET ${url}`)
-    })
-    api.post.mockRejectedValue({
-      response: { data: { code: 'CONFIG_RELOAD_ERROR', recoveryRequired: null, pendingRuntimeRecovery: null } }
+    installInitialReads(healthyStatus)
+    api.post.mockRejectedValueOnce({
+      response: { status: 400, data: { error: 'CONFIG_RELOAD_ERROR', code: 'CONFIG_RELOAD_ERROR', recoveryRequired: null, pendingRuntimeRecovery: null } }
     })
     const show = vi.fn()
     const { result } = renderHook(() => useSettingsData(show))
     await waitFor(() => expect(result.current.loading).toBe(false))
     await act(async () => { await result.current.reloadConfig() })
+    expect(api.post).toHaveBeenCalledExactlyOnceWith('/api/config/reload')
+    expect(show).toHaveBeenCalledWith('CONFIG_RELOAD_ERROR', 'error')
     expect(result.current.configStatus.recoveryRequired).toBeNull()
   })
 
   it('locks the UI only when the backend returns required true', async () => {
-    api.get.mockImplementation(async (url) => {
-      if (url === '/api/config') return { data: initialConfig }
-      if (url === '/api/config/status') return { data: { documentGeneration: 4, effectiveGeneration: 4, recoveryRequired: null } }
-      if (url === '/api/blacklist/global') return { data: [] }
-      if (url === '/api/bili/global-status') return { data: { isLoggedIn: false } }
-      if (url === '/api/qq-provider/status') return { data: { provider: null } }
-      if (url === '/api/config/migrations') return { data: { migration: null } }
-      throw new Error(`unexpected GET ${url}`)
-    })
-    api.post.mockRejectedValue({ response: { data: {
+    installInitialReads(healthyStatus)
+    api.post.mockRejectedValueOnce({ response: { status: 400, data: {
+      error: 'CONFIG_RELOAD_ERROR',
       code: 'CONFIG_RELOAD_ERROR',
       generation: 4,
       recoveryRequired: { required: true, code: 'CONFIG_RECOVERY_REQUIRED', reason: 'runtime-reload-failed' },

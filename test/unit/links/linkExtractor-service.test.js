@@ -4,9 +4,10 @@ const assert = require('assert')
 const { extractLinksFromMessage } = require('../../../src/services/link/linkExtractor')
 
 describe('linkExtractor service', function () {
-    it('保留现有 descriptor 结构', function () {
+    it('www 空间收藏夹链接只产生一个完整的收藏夹 descriptor', function () {
         const links = extractLinksFromMessage('https://www.bilibili.com/space/123/favlist?fid=456', '10001')
 
+        assert.strictEqual(links.length, 1)
         assert.deepStrictEqual(links[0], {
             type: 'favorite_list',
             id: '456',

@@ -7,6 +7,7 @@ const path = require('path')
 const https = require('https')
 const { EventEmitter } = require('events')
 const { Readable } = require('stream')
+const createAckWebSocket = require('../../tools/onebot-ack-socket')
 const config = require('../../../src/config')
 const linkDomain = require('../../../src/services/link')
 const { normalizeNote } = require('../../../src/services/externalParsers/xiaohongshuService')
@@ -69,7 +70,10 @@ describe('小红书视频预览后的下载投递管线', function () {
             const order = []
             const sent = []
             const result = await linkDomain.processLinkDescriptors([{ type, id: 'delivery-test' }], {
-                ws: { readyState: 1, send(raw) { order.push('video'); sent.push(JSON.parse(raw)) } },
+                ws: createAckWebSocket(payload => {
+                    order.push('video')
+                    sent.push(payload)
+                }),
                 groupId: '10001'
             }, {
                 fetchLinkInfo: async () => ({ info: { status: 'success', data }, fromCache: false }),

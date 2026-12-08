@@ -320,6 +320,7 @@ const Settings = () => {
               onPreviewGradientChange={previewGradientSettings.handlePreviewGradientChange}
               onResetPreviewGradient={previewGradientSettings.resetPreviewGradientSettings}
               onSavePreviewGradient={previewGradientSettings.savePreviewGradientSettings}
+              saveDisabled={recoveryRequired || settingsData.recoveringConfig}
               saving={previewGradientSettings.savingPreviewGradient}
             />
           </div>

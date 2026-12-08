@@ -45,24 +45,9 @@
   - `main`: `v1.4.3 修复订阅刷新超时问题`
   - non-`main`: `fix: 修复订阅刷新超时问题`
 
-## Python Test Environment Rule
-
-- Before running local Python tests, first check whether a local `venv` virtual environment exists.
-- If `venv` exists, use that virtual environment for test execution.
-- If `venv` does not exist, create it first and then run tests within that environment.
-
 ## Verification Before Completion Rule
 
-- For any non-documentation change, run the smallest relevant verification before claiming completion.
-- For Node.js changes, run the affected test file(s) or equivalent minimal verification command.
-- For Python changes, run tests using the local `venv` per the Python Test Environment Rule.
-- For frontend/dashboard changes, run targeted checks first; if build or broader checks are relevant, run them before completion when feasible.
-- If verification cannot be executed due to environment or external constraints, explicitly report unverified scope and residual risk in the final response.
-
-## Local Preview Output Rule
-
-- For local testing that generates preview images, always write outputs directly to the root of `./test/output`.
-- Do not place such generated preview files in `./test/debug` or other directories unless the user explicitly requests otherwise.
+For non-documentation changes, run the smallest relevant check in [Testing & Verification](CLAUDE.md#testing--verification) before reporting completion. If a check cannot run, report the unverified scope and residual risk.
 
 ## Test Script Tracking Rule
 
@@ -96,8 +81,3 @@
 ## References
 
 - Read `CLAUDE.md` for more details on development commands, project architecture, and key directories.
-
-<!-- SPECKIT START -->
-For additional context about technologies to be used, project structure,
-shell commands, and other important information, read the current plan
-<!-- SPECKIT END -->

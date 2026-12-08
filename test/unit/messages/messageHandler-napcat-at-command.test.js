@@ -2,6 +2,7 @@
 'use strict'
 
 const assert = require('assert')
+const createAckWebSocket = require('../../tools/onebot-ack-socket')
 
 const config = require('../../../src/config')
 const messageHandler = require('../../../src/handlers/messageHandler')
@@ -70,15 +71,9 @@ describe('messageHandler napcat @bot command support', () => {
     })
 
     function makeProvider(sent) {
-        return {
-            id: 'napcat',
-            readyState: 1,
-            send: (payload) => {
-                const body = JSON.parse(payload)
-                sent.push({ action: body.action, params: body.params })
-                return true
-            }
-        }
+        const ws = createAckWebSocket(payload => sent.push(payload))
+        ws.id = 'napcat'
+        return ws
     }
 
     it('dispatches commands prefixed with a leading @bot CQ at segment', async () => {

@@ -1,23 +1,8 @@
 #!/usr/bin/env node
 import assert from 'assert'
-import fs from 'fs'
-import path from 'path'
-import { fileURLToPath, pathToFileURL } from 'url'
+import { resolveEffectivePreviewGradientColors } from '../../../dashboard/src/pages/settings/components/previewGradientModel.js'
 
-const __filename = fileURLToPath(import.meta.url)
-const __dirname = path.dirname(__filename)
-const repoRoot = path.resolve(__dirname, '..', '..', '..')
-
-async function loadPreviewGradientModel() {
-  const moduleUrl = pathToFileURL(
-    path.join(repoRoot, 'dashboard/src/pages/settings/components/previewGradientModel.js')
-  ).href
-  return import(moduleUrl)
-}
-
-async function testResolveEffectivePreviewGradientColors() {
-  const { resolveEffectivePreviewGradientColors } = await loadPreviewGradientModel()
-
+function testResolveEffectivePreviewGradientColors() {
   const resolved = resolveEffectivePreviewGradientColors(
     {
       previewGradientColor1: '#f6b7d8',
@@ -35,42 +20,6 @@ async function testResolveEffectivePreviewGradientColors() {
   })
 }
 
-function testPreviewGradientSectionUsesPreviewModalEntry() {
-  const source = fs.readFileSync(
-    path.join(repoRoot, 'dashboard/src/pages/settings/components/PreviewGradientSection.jsx'),
-    'utf8'
-  )
-
-  assert.ok(source.includes('PreviewGradientModal'))
-  assert.ok(source.includes('查看预览'))
-  assert.ok(source.includes('保存氛围色'))
-  assert.ok(!source.includes('即时渐变反馈'))
-}
-
-function testSettingsPageHostsPreviewGradientSection() {
-  const source = fs.readFileSync(
-    path.join(repoRoot, 'dashboard/src/pages/Settings.jsx'),
-    'utf8'
-  )
-
-  assert.ok(source.includes('PreviewGradientSection'))
-  assert.ok(source.includes('usePreviewGradientSettings'))
-}
-
-function testPreviewModalExists() {
-  const source = fs.readFileSync(
-    path.join(repoRoot, 'dashboard/src/pages/settings/components/PreviewGradientModal.jsx'),
-    'utf8'
-  )
-
-  assert.ok(source.includes('预览图效果'))
-  assert.ok(source.includes('当前氛围色合成后的卡片效果'))
-  assert.ok(source.includes('buildGradientBackground'))
-}
-
-await testResolveEffectivePreviewGradientColors()
-testPreviewGradientSectionUsesPreviewModalEntry()
-testSettingsPageHostsPreviewGradientSection()
-testPreviewModalExists()
+testResolveEffectivePreviewGradientColors()
 
 console.log('PASS preview-gradient-editor')

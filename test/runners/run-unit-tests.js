@@ -38,6 +38,21 @@ function listTestFiles(dir) {
     return files
 }
 
+function selectTestFiles(targets) {
+    const files = listTestFiles(testRoot).sort()
+    if (!targets.length) return files
+
+    const selected = new Set()
+    for (const target of targets) {
+        const absolute = path.resolve(projectRoot, target)
+        const inside = absolute === testRoot || absolute.startsWith(testRoot + path.sep)
+        const matches = inside ? files.filter(file => file === absolute || file.startsWith(absolute + path.sep)) : []
+        if (!matches.length) throw new Error(`No unit tests match ${target}. Use a file or directory under test/unit.`)
+        for (const file of matches) selected.add(file)
+    }
+    return [...selected].sort()
+}
+
 function ensurePython() {
     if (fs.existsSync(venvPython)) return { command: venvPython }
 
@@ -86,7 +101,7 @@ function usesMocha(filePath) {
 function runOne(filePath) {
     const relativePath = path.relative(projectRoot, filePath)
     const pythonTest = filePath.endsWith('_test.py')
-    const mochaTest = usesMocha(filePath)
+    const mochaTest = !pythonTest && usesMocha(filePath)
     const python = pythonTest ? ensurePython() : null
     if (python && python.error) {
         console.error(python.error.message)
@@ -131,16 +146,23 @@ function runOne(filePath) {
 
     if (result.error) {
         console.error(result.error.message)
+        return 1
     }
     if (result.signal) {
         console.error(`test terminated by signal ${result.signal}`)
         return 1
     }
 
-    return result.status || 0
+    return result.status ?? 1
 }
 
-const testFiles = listTestFiles(testRoot).sort()
+let testFiles
+try {
+    testFiles = selectTestFiles(process.argv.slice(2))
+} catch (error) {
+    console.error(`[unit] ${error.message}`)
+    process.exit(1)
+}
 let failed = 0
 
 for (const filePath of testFiles) {

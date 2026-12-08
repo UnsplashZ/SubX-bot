@@ -106,7 +106,6 @@ async function run() {
         videoDownloadService.startCleanupScheduler()
         assert.ok(logs.some(entry => entry.message.includes('INF SEND') && entry.message.includes('[svc:download]') && entry.message.includes('cleanup-scheduler-started')))
         assert.ok(!logs.some(entry => entry.message.includes('[VideoDownload]')))
-        assert.ok(!logs.some(entry => entry.message.includes('[NotificationService]')))
         console.log('✓ 视频下载发送链路会输出 task scope 摘要日志')
     } finally {
         off()

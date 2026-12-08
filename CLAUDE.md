@@ -106,50 +106,20 @@ The dashboard is a separate React/Vite application:
 cd dashboard
 npm install
 npm run dev     # Development server (port 5173)
-npm run build   # Production build to dashboard/dist
-npm run lint    # ESLint check
 ```
 
 After building, the main bot serves static files from `dashboard/dist` at port 3000.
 
-### Python Service Testing
+### Running the Python Service
 
 The Bilibili API service runs independently, with the main implementation in `src/services/bili_server_core/` and a compatibility entry still available at `src/services/bili_server.py`.
 
 ```bash
-# Test the Python server directly
+# Start the Python server directly
 python3 src/services/bili_server.py --port 10001
-
-# Health check
-curl http://localhost:10001/health
 ```
-
-### Targeted Preview / Regression Checks
-
-Use `test/tools/preview-lab.js` for local preview regression checks and write generated files to `test/output/`; use `test/tools/preview-lab-web.js` for browser-based manual inspection.
-
-```bash
-# 文章型 opus
-node test/tools/preview-lab.js "https://www.bilibili.com/opus/1183668934980665366" --fresh --out-name article-opus-check
-
-# read/cv 专栏
-node test/tools/preview-lab.js "https://www.bilibili.com/read/cv17878862/?opus_fallback=1" --fresh --out-name article-cv-check
-
-# 长正文动态
-node test/tools/preview-lab.js "https://t.bilibili.com/1181751663738748928" --fresh --out-name long-dynamic-check
-
-# Preview Lab Web
-node test/tools/preview-lab-web.js
-```
-
-Current expectations:
-- main dynamic `.text-content` max height is `800px` (about 15 lines)
-- article cover uses original image ratio instead of forced `21:9`
-- article cards should not render `user-vip-label`
 
 ### Code Style
-
-Use the main `Testing & Verification` section below for test and validation entry points.
 
 Follow existing code style:
 - **JavaScript:** 4-space indentation, no semicolons
@@ -476,73 +446,46 @@ Located in `/dashboard/src/`:
 1. **Backend API:** Add a route module under `/src/dashboard/routes/api/modules/`, then register it in `/src/dashboard/routes/api/index.js` (keep `/src/dashboard/routes/api.js` as the compatibility entry)
 2. **Frontend page/flow:** Add or update the page under `/dashboard/src/pages/`
 3. **Routing:** Update `/dashboard/src/App.jsx`
-4. **Build:** Run `cd dashboard && npm run build` so the bot serves the updated `dashboard/dist`
+4. **Build:** Build the frontend so the bot serves the updated `dashboard/dist`. See [Testing & Verification](#testing--verification).
 
 ## Testing & Verification
 
-Use the existing verification paths in this repository before adding new ad-hoc checks. Most changes can be validated with a combination of unit tests, Dashboard frontend checks, preview regression tools, and health/log inspection.
+Run these commands from the repository root.
 
-### Verification Paths
+### Root unit tests
 
-**Automated checks:**
+Pass one or more directories or files under `test/unit/` after `--`. The runner searches directories recursively and exits with status 1 before running tests if any path matches no test files. With no arguments, `npm test` runs all `*.test.js`, `*.test.mjs` and `*_test.py` files under `test/unit/`.
+
+Both targeted and full runs preload runtime-data isolation for Node and Mocha, use the repository `venv` for Python (creating it if needed), and check the real `config/` and `data/` trees for changes after each test file. Invoking a unit test directly with `node` skips those protections.
+
 ```bash
-# Root unit tests (mocha)
-npm test
-
-# Run one test file when narrowing a regression
-node test/unit/rendering/detectChargingContent.test.js
-
-# Dashboard frontend checks
-cd dashboard && npm run lint
-cd dashboard && npm run build
+npm test -- test/unit/rendering
+npm test -- test/unit/rendering/detectChargingContent.test.js test/unit/bilibili/python_remaining_logging_test.py
 ```
 
-`npm test` is a real entry point and runs `node test/runners/run-unit-tests.js`, which discovers categorized JS/MJS unit tests under `test/unit/**`.
+### Dashboard frontend
 
-**Preview and rendering checks:**
-- Use `test/tools/preview-lab.js` for targeted local preview regression and write outputs to `test/output/`
-- Use `test/tools/preview-lab-web.js` for browser-based manual inspection when comparing layouts or styles
-- Prefer these tools over temporary one-off render scripts for preview/card issues
+Pass a path relative to `dashboard/` after `--` to select the affected Vitest file. Omit the filter to run all Dashboard tests. Use lint for ESLint checks and build to verify the production bundle in `dashboard/dist/`.
 
-**Service and runtime checks:**
-- Use `curl http://localhost:10001/health` to confirm the Python service is alive before debugging downstream failures
-- Use the Dashboard Logs page and `logs/application.log` to confirm actual runtime behavior before adding instrumentation
-- For subscription/API issues, verify the relevant endpoint or runtime status first, then narrow to code
-
-### Test Organization
-
-**Directory Structure:**
-```
-test/
-├── runners/            # Test runner entry points
-├── tools/              # Reusable local verification tools
-├── fixtures/           # Stable fixtures used by tests/tools
-├── unit/               # Categorized unit tests
-│   ├── bilibili/
-│   ├── commands/
-│   ├── config/
-│   ├── dashboard/
-│   ├── links/
-│   ├── messages/
-│   ├── preview/
-│   ├── rendering/
-│   ├── services/
-│   └── subscriptions/
-└── output/             # Generated files from local test runs
+```bash
+npm --prefix dashboard test -- src/pages/Login.recovery.test.jsx
+npm --prefix dashboard test
+npm --prefix dashboard run lint
+npm --prefix dashboard run build
 ```
 
-**Naming Convention:**
-- JavaScript tests: `*.test.js` / `*.test.mjs`
-- Python tests: `*_test.py`
-- Generated previews: write directly to `test/output/`
+### Card previews
 
-### Choosing the Fastest Check
+Render the affected card type and inspect its image directly in `test/output/`. Save local preview files at the root of that directory unless the user specifies another location. For interactive layout comparisons, run `node test/tools/preview-lab-web.js`.
 
-- **Node/backend logic change:** start with `npm test`
-- **Dashboard UI/config change:** run `cd dashboard && npm run lint && npm run build`
-- **Preview card/rendering change:** run `node test/tools/preview-lab.js ...` and inspect output in `test/output/`
-- **Browser/manual preview comparison:** run `node test/tools/preview-lab-web.js`
-- **Python/Bilibili service issue:** run `/health` and inspect logs before changing code
+```bash
+# Article cards: check the original cover ratio and absence of user-vip-label
+node test/tools/preview-lab.js "https://www.bilibili.com/opus/1183668934980665366" --fresh --out-name article-opus-check
+node test/tools/preview-lab.js "https://www.bilibili.com/read/cv17878862/?opus_fallback=1" --fresh --out-name article-cv-check
+
+# Long dynamic: check the 800px height limit on .text-content (about 15 lines)
+node test/tools/preview-lab.js "https://t.bilibili.com/1181751663738748928" --fresh --out-name long-dynamic-check
+```
 
 ## Documentation Organization
 
@@ -699,9 +642,8 @@ Check these in order before changing code:
 
 1. **Dashboard Logs page** - fastest way to inspect recent runtime behavior from the Web UI
 2. **Application logs** - inspect `logs/application.log` locally or container logs in Docker
-3. **Python health check** - confirm the service is actually alive: `curl http://localhost:10001/health`
-4. **Preview tools** - reproduce card/rendering issues with `test/tools/preview-lab.js` or `test/tools/preview-lab-web.js`
-5. **Targeted tests/builds** - run `npm test`, `cd dashboard && npm run lint`, or `cd dashboard && npm run build` depending on the change surface
+3. **Service health** - check the relevant endpoint or runtime status. For Python, see [Monitor Python Service](#monitor-python-service).
+4. **Reproduce the issue** - select the relevant test, build or preview from [Testing & Verification](#testing--verification).
 
 Only add temporary instrumentation after the existing logs and checks are insufficient.
 
@@ -727,10 +669,6 @@ For local development, inspect `logs/application.log` before assuming the Node s
 - If an endpoint returns 404, first suspect an old/orphaned Python process still holding port `10001`
 - If `/health` fails, debug service startup before investigating higher layers
 - If authentication fails, verify `data/cookies.json` includes valid cookie/device fields such as `BUVID3`
-
-### Preview and Rendering Debugging
-
-Use the preview regression tools from `Testing & Verification` (`test/tools/preview-lab.js` / `preview-lab-web.js`) instead of ad-hoc debug scripts; write generated outputs to `test/output/` and compare there.
 
 ### Subscription State Debugging
 

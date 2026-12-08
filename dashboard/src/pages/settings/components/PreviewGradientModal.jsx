@@ -26,6 +26,8 @@ const PreviewGradientModal = ({ isOpen, onClose, color1, color2 }) => {
             </p>
 
             <div
+                role="img"
+                aria-label="氛围色预览"
                 className="mt-4 rounded-lg border border-white/14 p-5 shadow-[0_18px_48px_rgba(2,6,23,0.24)]"
                 style={previewStyle}
             >

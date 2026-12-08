@@ -1,4 +1,5 @@
 import io
+import json
 import logging
 import asyncio
 import unittest
@@ -66,12 +67,15 @@ class PythonRemainingLoggingTest(unittest.TestCase):
         finally:
             logging_utils.REQUEST_CONTEXT.reset(token)
 
-        output = stream.getvalue()
-        self.assertIn('"channel":"RPC"', output)
-        self.assertIn('"message":"handler-failed"', output)
-        self.assertIn('"handler":"login_check"', output)
-        self.assertIn('"channel":"AUTH"', output)
-        self.assertIn('"message":"cookie-refresh-succeeded"', output)
+        rpc, auth = [
+            json.loads(line.removeprefix(logging_utils.PY_LOG_BRIDGE_PREFIX))
+            for line in stream.getvalue().splitlines()
+        ]
+        self.assertEqual((rpc["channel"], rpc["message"]), ("RPC", "handler-failed"))
+        self.assertEqual(rpc["fields"]["handler"], "login_check")
+        self.assertEqual(rpc["fields"]["error"], "boom")
+        self.assertEqual((auth["channel"], auth["message"]), ("AUTH", "cookie-refresh-succeeded"))
+        self.assertIs(auth["fields"]["refreshed"], True)
 
     def test_video_service_should_emit_structured_official_verify_warning(self):
         stream = io.StringIO()

@@ -2,6 +2,8 @@
 'use strict'
 
 const assert = require('assert')
+const http = require('node:http')
+const { mock } = require('node:test')
 
 const updateChecker = require('../../../src/services/subscription/updateChecker')
 const dashboardServer = require('../../../src/dashboard/server')
@@ -9,7 +11,9 @@ const dashboardServer = require('../../../src/dashboard/server')
 const originalGetStatus = updateChecker.getStatus
 
 async function run() {
-    const port = 39000 + Math.floor(Math.random() * 1000)
+    // start(0) records the requested port; read the assigned port from the real HTTP listener.
+    const createServer = mock.method(http, 'createServer')
+    let listener
 
     try {
         updateChecker.getStatus = () => ({
@@ -26,9 +30,12 @@ async function run() {
             timers: {}
         })
 
-        await dashboardServer.start(port)
+        await dashboardServer.start(0)
+        listener = createServer.mock.calls[0].result
+        const statusUrl = `http://127.0.0.1:${listener.address().port}/api/status`
+        assert.strictEqual(dashboardServer.getRuntimeStatus().listenerCount, 1)
 
-        const startingResponse = await fetch(`http://127.0.0.1:${port}/api/status`)
+        const startingResponse = await fetch(statusUrl)
         assert.equal(startingResponse.status, 200)
         const startingPayload = await startingResponse.json()
         assert.equal(startingPayload.status, 'starting')
@@ -50,23 +57,24 @@ async function run() {
             timers: {}
         })
 
-        const degradedResponse = await fetch(`http://127.0.0.1:${port}/api/status`)
+        const degradedResponse = await fetch(statusUrl)
         assert.equal(degradedResponse.status, 200)
         const degradedPayload = await degradedResponse.json()
         assert.equal(degradedPayload.status, 'degraded')
         assert.equal(degradedPayload.components.subscriptionRuntime, 'degraded')
         assert.equal(degradedPayload.subscription.runtime.lastError, 'init failed')
-
-        console.log('PASS dashboard status readiness')
     } finally {
+        createServer.mock.restore()
         updateChecker.getStatus = originalGetStatus
-        dashboardServer.stop()
+        await dashboardServer.stop()
     }
+
+    assert.strictEqual(listener.listening, false)
+    assert.strictEqual(dashboardServer.getRuntimeStatus().listenerCount, 0)
+    console.log('PASS dashboard status readiness')
 }
 
-run()
-    .then(() => process.exit(0))
-    .catch((error) => {
-        console.error(error)
-        process.exit(1)
-    })
+run().catch((error) => {
+    console.error(error)
+    process.exitCode = 1
+})

@@ -12,11 +12,57 @@ env:
   PUPPETEER_SKIP_DOWNLOAD: "true"
 
 jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Resolve version from latest commit subject
+        id: version
+        shell: bash
+        run: |
+          commit_subject="$(git log -1 --pretty=%s)"
+          echo "Detected commit subject: ${commit_subject}"
+          if [[ "${commit_subject}" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)([[:space:]].*)?$ ]]; then
+            echo "version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Latest commit subject must start with vX.Y.Z, current: ${commit_subject}"
+            exit 1
+          fi
+
+      - name: Check remote git tag before build
+        env:
+          TAG: v${{ steps.version.outputs.version }}
+        shell: bash
+        run: &check_remote_tag |
+          ref="refs/tags/${TAG}"
+          # An annotated tag's peeled ref identifies its target commit.
+          commit="$(git ls-remote origin "$ref" "$ref^{}" | awk -v ref="$ref" '
+            $2 == ref { direct = $1 }
+            $2 == ref "^{}" { peeled = $1 }
+            END { print (peeled ? peeled : direct) }')"
+          if [[ -z "$commit" ]]; then
+            echo 'exists=false' >> "$GITHUB_OUTPUT"
+          elif [[ "$commit" == "$GITHUB_SHA" ]]; then
+            echo 'exists=true' >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Remote tag ${TAG} points to ${commit}, expected ${GITHUB_SHA}"
+            exit 1
+          fi
+
   # 按架构并行构建：amd64/arm64 各自使用原生 runner，避免 QEMU 模拟。
-  # 每个架构以 digest 推送，再由 merge-manifest 合并多架构 manifest 并打 tag。
+  # 每个架构以 digest 推送，由发布作业合并。
   build-push:
-    if: github.ref == 'refs/heads/main'
+    needs: preflight
     runs-on: ${{ matrix.runner }}
+    outputs:
+      amd64: ${{ steps.digest.outputs.amd64 }}
+      arm64: ${{ steps.digest.outputs.arm64 }}
     strategy:
       fail-fast: false
       matrix:
@@ -56,42 +102,26 @@ jobs:
           cache-from: type=gha,scope=${{ env.PLATFORM_PAIR }}
           cache-to: type=gha,mode=max,scope=${{ env.PLATFORM_PAIR }}
 
-      - name: Export digest
-        run: |
-          mkdir -p /tmp/digests
-          digest="${{ steps.build.outputs.digest }}"
-          touch "/tmp/digests/${digest#sha256:}"
+      - name: Export platform digest
+        id: digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: echo "${PLATFORM_PAIR#linux-}=$DIGEST" >> "$GITHUB_OUTPUT"
 
-      - name: Upload digest
-        uses: actions/upload-artifact@v4
-        with:
-          name: digests-${{ env.PLATFORM_PAIR }}
-          path: /tmp/digests/*
-          if-no-files-found: error
-          retention-days: 1
-
-  # 合并两个架构的 digest 为单一多架构 manifest，并打上版本与 latest 标签。
-  # 版本解析与 git tag 只在这里做一次，避免矩阵任务竞争。
-  merge-manifest:
-    if: github.ref == 'refs/heads/main'
+  release:
     runs-on: ubuntu-latest
-    needs: build-push
+    needs: [preflight, build-push]
+    concurrency:
+      group: docker-image-release
+      queue: max
     permissions:
       contents: write
-    outputs:
-      version: ${{ steps.version.outputs.version }}
+    env:
+      VERSION: ${{ needs.preflight.outputs.version }}
+      TAG: v${{ needs.preflight.outputs.version }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-
-      - name: Download digests
-        uses: actions/download-artifact@v4
-        with:
-          path: /tmp/digests
-          pattern: digests-*
-          merge-multiple: true
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -102,69 +132,67 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Resolve version from latest commit subject
-        id: version
+      - name: Check release tag
+        id: remote_tag
+        shell: bash
+        run: *check_remote_tag
+
+      - name: Publish multi-arch manifest
+        id: image
+        env:
+          AMD64: ${{ needs.build-push.outputs.amd64 }}
+          ARM64: ${{ needs.build-push.outputs.arm64 }}
+          TAG_EXISTS: ${{ steps.remote_tag.outputs.exists }}
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          commit_subject="$(git log -1 --pretty=%s)"
-          echo "Detected commit subject: ${commit_subject}"
-          if [[ "${commit_subject}" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)([[:space:]].*)?$ ]]; then
-            echo "version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
-          else
-            echo "::error::Latest commit subject must start with vX.Y.Z, current: ${commit_subject}"
+          digest='^sha256:[0-9a-f]{64}$'
+          if [[ ! $AMD64 =~ $digest || ! $ARM64 =~ $digest || $AMD64 == "$ARM64" ]]; then
+            echo '::error::Missing or invalid platform digests. Rerun all jobs to rebuild both architectures.'
             exit 1
           fi
 
-      - name: Create multi-arch manifest
-        working-directory: /tmp/digests
-        run: |
-          docker buildx imagetools create \
-            --tag "${{ env.IMAGE_NAME }}:${{ steps.version.outputs.version }}" \
-            --tag "${{ env.IMAGE_NAME }}:latest" \
-            $(printf '${{ env.IMAGE_NAME }}@sha256:%s ' *)
-
-      - name: Ensure git tag exists
-        shell: bash
-        run: |
-          tag="v${{ steps.version.outputs.version }}"
-          current_commit="$(git rev-parse HEAD)"
-
-          if git show-ref --tags --verify --quiet "refs/tags/${tag}"; then
-            tag_commit="$(git rev-list -n 1 "refs/tags/${tag}")"
-            if [[ "${tag_commit}" != "${current_commit}" ]]; then
-              echo "::error::Tag ${tag} already exists at ${tag_commit}, current commit is ${current_commit}"
+          tags=$(skopeo list-tags "docker://$IMAGE_NAME" | jq -r '.Tags[]')
+          if grep -Fxq "$VERSION" <<< "$tags"; then
+            # A previous attempt may have published the image and failed before pushing the Git tag.
+            revision=$(docker buildx imagetools inspect --raw "$IMAGE_NAME:$VERSION" | jq -r '.annotations["org.opencontainers.image.revision"] // empty')
+            if [[ $revision != "$GITHUB_SHA" && ! ( -z $revision && $TAG_EXISTS == true ) ]]; then
+              echo "::error::Cannot attribute existing $IMAGE_NAME:$VERSION to $GITHUB_SHA."
               exit 1
             fi
-            echo "Tag ${tag} already exists on current commit."
-            exit 0
           fi
 
+          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name | ltrimstr("v")')
+          highest=$(printf '%s\n' "$VERSION" "$tags" "$releases" | grep -Ex '[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -1)
+          docker buildx imagetools create --tag "$IMAGE_NAME:$VERSION" \
+            --annotation "index:org.opencontainers.image.revision=$GITHUB_SHA" \
+            "$IMAGE_NAME@$AMD64" "$IMAGE_NAME@$ARM64"
+          latest=false
+          if [[ $VERSION == "$highest" ]]; then
+            docker buildx imagetools create --tag "$IMAGE_NAME:latest" "$IMAGE_NAME:$VERSION"
+            latest=true
+          fi
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+
+      - name: Push missing annotated git tag
+        if: steps.remote_tag.outputs.exists == 'false'
+        shell: bash
+        run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "${tag}" -m "Release ${tag}"
-          # 镜像已推送成功；若提交包含 workflow 变更，GITHUB_TOKEN 无 workflows
-          # 权限会导致 tag 推送被拒，此时降级为告警，由维护者手动补打 tag。
-          if ! git push origin "${tag}"; then
-            echo "::warning::Failed to push tag ${tag} (commit likely modifies workflow files; GITHUB_TOKEN lacks the workflows scope). Please create it manually: git tag -a ${tag} -m 'Release ${tag}' ${current_commit} && git push origin ${tag}"
-            exit 0
+          git tag -a "$TAG" -m "Release $TAG" "$GITHUB_SHA"
+          if ! git push origin "refs/tags/$TAG"; then
+            # A concurrent publisher may have created its own annotated tag at the same commit.
+            if ! git fetch --no-tags origin "refs/tags/$TAG" || [[ $(git rev-parse 'FETCH_HEAD^{commit}') != "$GITHUB_SHA" ]]; then
+              echo "::error::Images published. Verify ${TAG} points to ${GITHUB_SHA} in ${GITHUB_REPOSITORY}, then rerun failed jobs."
+              exit 1
+            fi
           fi
-          echo "Created and pushed tag ${tag}"
-
-  release:
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    needs: merge-manifest
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v6
 
       - name: Prepare release notes
         shell: bash
         run: |
-          tag="v${{ needs.merge-manifest.outputs.version }}"
-          setup_url="${{ github.server_url }}/${{ github.repository }}/releases/download/${tag}/setup.sh"
+          setup_url="${{ github.server_url }}/${{ github.repository }}/releases/download/${TAG}/setup.sh"
           commit_subject="$(git log -1 --pretty=%s)"
           commit_body="$(git log -1 --pretty=%b)"
           update_notes="${commit_subject}"
@@ -178,10 +206,10 @@ jobs:
 
           ## 发布信息
 
-          - 版本: **${tag}**
+          - 版本: **${TAG}**
           - 触发提交: \`${{ github.sha }}\`
-          - Docker 镜像: \`${{ env.IMAGE_NAME }}:${{ needs.merge-manifest.outputs.version }}\`
-          - 同步 latest 标签: **true**
+          - Docker 镜像: \`${IMAGE_NAME}:${VERSION}\`
+          - 同步 latest 标签: **${{ steps.image.outputs.latest }}**
 
           ## 简易 Docker 部署流程
 
@@ -203,8 +231,9 @@ jobs:
       - name: Create or update GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ needs.merge-manifest.outputs.version }}
-          name: v${{ needs.merge-manifest.outputs.version }}
+          tag_name: ${{ env.TAG }}
+          target_commitish: ${{ github.sha }}
+          name: ${{ env.TAG }}
           body_path: release-notes.md
           files: setup.sh
-          make_latest: true
+          make_latest: ${{ steps.image.outputs.latest }}

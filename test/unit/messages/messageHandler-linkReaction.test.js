@@ -128,24 +128,20 @@ async function runTests() {
             descriptors: [{ cacheKey: 'video|BV456|123456', match: 'BV456', type: 'video', id: 'BV456' }]
         })
         linkService.isCached = () => false
-        linkService.handleIncomingMessageLinks = async () => ({
-            allCached: false,
-            foundCount: 1,
-            skippedCachedCount: 0,
-            successCount: 1,
-            failureCount: 0,
-            results: [{ status: 'sent_card' }]
-        })
-        const ws = makeMockWs()
-        await handler.handleMessage(ws, makeMessageData('https://bilibili.com/video/BV456'))
-        const emojiActions = ws._getEmojiActions()
-        assert.strictEqual(emojiActions.length, 3)
-        assert.strictEqual(emojiActions[0].params.emoji_id, '128074')
-        assert.strictEqual(emojiActions[0].params.set, true)
-        assert.strictEqual(emojiActions[1].params.emoji_id, '128074')
-        assert.strictEqual(emojiActions[1].params.set, false)
-        assert.strictEqual(emojiActions[2].params.emoji_id, '128076')
-        assert.strictEqual(emojiActions[2].params.set, true)
+        for (const status of ['sent_card', 'sent_fallback_text']) {
+            linkService.handleIncomingMessageLinks = async () => ({
+                allCached: false,
+                foundCount: 1,
+                skippedCachedCount: 0,
+                successCount: 1,
+                failureCount: 0,
+                results: [{ status }]
+            })
+            const ws = makeMockWs()
+            await handler.handleMessage(ws, makeMessageData('https://bilibili.com/video/BV456'))
+            const reactions = ws._getEmojiActions().map(({ params }) => [params.emoji_id, params.set])
+            assert.deepStrictEqual(reactions, [['128074', true], ['128074', false], ['128076', true]], status)
+        }
     })
 
     // === 场景 4: 有未缓存链接但失败 → 思考→撤销思考→流泪 ===
@@ -206,35 +202,7 @@ async function runTests() {
         assert.strictEqual(emojiActions[emojiActions.length - 1].params.emoji_id, '128076')
     })
 
-    // === 场景 6: 未缓存链接降级为文本也应视为成功 → 思考→撤销思考→OK ===
-    await test('未缓存链接降级为文本时: 发128074→撤销128074→发128076', async () => {
-        linkService.prepareIncomingMessageLinks = async ({ rawMessage }) => ({
-            rawMessage,
-            safeRawMessage: rawMessage,
-            descriptors: [{ cacheKey: 'video|BVfallback|123456', match: 'BVfallback', type: 'video', id: 'BVfallback' }]
-        })
-        linkService.isCached = () => false
-        linkService.handleIncomingMessageLinks = async () => ({
-            allCached: false,
-            foundCount: 1,
-            skippedCachedCount: 0,
-            successCount: 1,
-            failureCount: 0,
-            results: [{ status: 'sent_fallback_text', renderStatus: 'fallback_text_ready' }]
-        })
-        const ws = makeMockWs()
-        await handler.handleMessage(ws, makeMessageData('https://bilibili.com/video/BVfallback'))
-        const emojiActions = ws._getEmojiActions()
-        assert.strictEqual(emojiActions.length, 3)
-        assert.strictEqual(emojiActions[0].params.emoji_id, '128074')
-        assert.strictEqual(emojiActions[0].params.set, true)
-        assert.strictEqual(emojiActions[1].params.emoji_id, '128074')
-        assert.strictEqual(emojiActions[1].params.set, false)
-        assert.strictEqual(emojiActions[2].params.emoji_id, '128076')
-        assert.strictEqual(emojiActions[2].params.set, true)
-    })
-
-    // === 场景 7: 同一消息中两个相同 cacheKey 的链接只处理一次（回归测试）===
+    // === 场景 6: 同一消息中两个相同 cacheKey 的链接只处理一次（回归测试）===
     await test('相同 cacheKey 的重复链接只处理一次', async () => {
         const dupLink = { cacheKey: 'video|BVdup|123456', match: 'BVdup', type: 'video', id: 'BVdup' }
         linkService.prepareIncomingMessageLinks = async ({ rawMessage }) => ({
@@ -287,7 +255,7 @@ async function runTests() {
         assert.strictEqual(ws._getEmojiActions().length, 0)
     })
 
-    // === 场景 9: WebSocket 重连/重放同一 message_id 时只处理一次 ===
+    // === 场景 8: WebSocket 重连/重放同一 message_id 时只处理一次 ===
     await test('重复 message_id 的消息不会再次进入命令或链接处理', async () => {
         let prepareCount = 0
         let handleCount = 0

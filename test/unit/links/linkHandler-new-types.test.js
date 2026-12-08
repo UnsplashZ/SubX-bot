@@ -35,12 +35,6 @@ describe('LinkHandler new resource extraction', function () {
     })
 
     it('支持 /space/<uid>/... 形态的空间链接', function () {
-        const favoriteLinks = linkHandler.extractLinks(
-            'https://www.bilibili.com/space/123/favlist?fid=456',
-            '10001'
-        )
-        assert.deepStrictEqual(favoriteLinks.map(link => link.type), ['favorite_list'])
-
         const ignoredLinks = linkHandler.extractLinks(
             'https://www.bilibili.com/space/123/favlist?fid=articles',
             '10001'

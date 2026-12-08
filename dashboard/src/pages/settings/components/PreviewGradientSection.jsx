@@ -75,6 +75,7 @@ const PreviewGradientSection = ({
     onPreviewGradientChange,
     onResetPreviewGradient,
     onSavePreviewGradient,
+    saveDisabled = false,
     saving = false,
     className = ''
 }) => {
@@ -241,7 +242,7 @@ const PreviewGradientSection = ({
                         <Button
                             type="button"
                             onClick={onSavePreviewGradient}
-                            disabled={saving || Object.values(gradientErrors).some(Boolean)}
+                            disabled={saveDisabled || saving || Object.values(gradientErrors).some(Boolean)}
                             variant="secondary"
                             icon={Save}
                             size="sm"

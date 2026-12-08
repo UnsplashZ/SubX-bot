@@ -60,7 +60,6 @@ describe('Dashboard settings recovery coordinator', () => {
             response: { data: { code: 'CONFIG_RECOVERY_FAILED', phase: 'cleanup', error: 'clientSecret=do-not-render' } }
         })
         assert.deepEqual(failure, { code: 'CONFIG_RECOVERY_FAILED', phase: 'cleanup' })
-        assert.equal(JSON.stringify(failure).includes('do-not-render'), false)
     })
 
     it('enters recovery only from the typed backend recovery state', () => {

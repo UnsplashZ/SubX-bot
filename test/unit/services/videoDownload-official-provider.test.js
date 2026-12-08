@@ -3,29 +3,13 @@
 
 const assert = require('assert')
 const path = require('path')
-const { EventEmitter } = require('events')
+const createAckWebSocket = require('../../tools/onebot-ack-socket')
 
 const config = require('../../../src/config')
 const biliApi = require('../../../src/services/biliApi')
 const videoDownloadService = require('../../../src/services/videoDownloadService')
 const { VideoDownloadService } = require('../../../src/services/videoDownloadService')
 const deliveryStore = require('../../../src/services/subscription/subscriptionDeliveryStore')
-
-function createAckWebSocket(sent) {
-    const ws = new EventEmitter()
-    ws.readyState = 1
-    ws.send = (raw, callback) => {
-        const payload = JSON.parse(raw)
-        sent.push(payload)
-        callback?.(null)
-        process.nextTick(() => ws.emit('message', JSON.stringify({
-            status: 'ok',
-            retcode: 0,
-            echo: payload.echo
-        })))
-    }
-    return ws
-}
 
 describe('videoDownloadService Official provider send path', () => {
     const originalBot = global.bot
@@ -94,7 +78,7 @@ describe('videoDownloadService Official provider send path', () => {
         const provider = {
             id: 'napcat',
             readyState: 1,
-            ws: createAckWebSocket(sent)
+            ws: createAckWebSocket(payload => sent.push(payload))
         }
 
         const ok = await videoDownloadService._sendForwardMessage(provider, '123', {

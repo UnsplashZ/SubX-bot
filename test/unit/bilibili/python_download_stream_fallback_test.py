@@ -87,9 +87,10 @@ class PythonDownloadStreamFallbackTest(unittest.IsolatedAsyncioTestCase):
                         "video",
                     )
 
+            self.assertFalse(os.path.exists(output_path), "failed download left a partial file")
+
         self.assertIs(raised.exception, errors[-1])
         self.assertEqual(len(attempts), 2)
-        self.assertFalse(os.path.exists(output_path))
         self.assertEqual(len(service_log.call_args_list), 2)
         self.assertEqual(
             service_log.call_args_list[-1].kwargs["retrying"], False

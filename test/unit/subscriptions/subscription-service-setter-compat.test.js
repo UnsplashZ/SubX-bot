@@ -6,28 +6,22 @@ const subscriptionService = require('../../../src/services/subscriptionService')
 const subscriptionManager = require('../../../src/services/subscription/subscriptionManager')
 
 describe('subscriptionService cookieFollowings setter compatibility', function () {
-    const originals = {
-        cookieFollowings: subscriptionManager.cookieFollowings,
-        replaceCookieFollowingsMap: subscriptionManager.replaceCookieFollowingsMap
-    }
+    const originalReplace = subscriptionManager.replaceCookieFollowingsMap
 
     afterEach(function () {
-        subscriptionManager.cookieFollowings = originals.cookieFollowings
-        subscriptionManager.replaceCookieFollowingsMap = originals.replaceCookieFollowingsMap
+        subscriptionManager.replaceCookieFollowingsMap = originalReplace
     })
 
     it('直接赋值 cookieFollowings 对象时应兼容为整体替换', function () {
         const nextFollowings = {
             acc1: [{ uid: '123', name: 'tester' }]
         }
-        let called = 0
+        const calls = []
         subscriptionManager.replaceCookieFollowingsMap = async (input) => {
-            called += 1
-            subscriptionManager.cookieFollowings = input
+            calls.push(input)
         }
 
         subscriptionService.cookieFollowings = nextFollowings
-        assert.strictEqual(called, 1)
-        assert.deepStrictEqual(subscriptionManager.cookieFollowings, nextFollowings)
+        assert.deepStrictEqual(calls, [nextFollowings])
     })
 })
