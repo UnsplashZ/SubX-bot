@@ -12,7 +12,8 @@ function testWebNodeRendersIconAndUrlFallback() {
         { type: 'RICH_TEXT_NODE_TYPE_WEB', text: '网页链接', jump_url: 'https://www.biligame.com/detail/?id=108820' }
     ], '')
 
-    assert.ok(html.includes('rt-link-inline'), 'WEB 节点应输出统一链接容器类')
+    assert.ok(html.includes('class="rt-link-inline"'), 'WEB 节点应输出统一链接容器类')
+    assert.ok(!html.includes('topic-link-inline'))
     assert.ok(html.includes('rt-link-icon'), 'WEB 节点应输出图标类')
     assert.ok(html.includes('<svg'), 'WEB 节点应内联 SVG，才能继承文本颜色')
     assert.ok(html.includes('>网页链接</span>'), 'WEB 节点应显示原网页文案')
@@ -27,7 +28,7 @@ function testTopicAndGoodsUseLinkStyle() {
         { type: 'RICH_TEXT_NODE_TYPE_GOODS', text: '商品链接' }
     ], '')
 
-    assert.ok(html.includes('#鸣潮#'))
+    assert.ok(html.includes('<span class="topic-tag rich-link rt-link-text">#鸣潮#</span>'))
     assert.ok(html.includes('商品链接'))
     assert.ok(html.includes('rt-link-text'), 'TOPIC/GOODS 应使用统一链接文本类')
 }
@@ -52,10 +53,16 @@ function testTopicDetailNodeRendersInlineIcon() {
         { type: 'RICH_TEXT_NODE_TYPE_TOPIC', text: '#元宵快乐#', jump_url: 'https://www.bilibili.com/v/topic/detail/?topic_id=1' }
     ], '')
 
-    assert.ok(html.includes('rt-link-inline'), 'TOPIC 节点应走图标型富文本容器')
+    assert.ok(html.includes('class="rt-link-inline topic-link-inline"'), '话题图标和文字应使用同一话题色')
     assert.ok(html.includes('rt-link-icon'), 'TOPIC 节点应输出图标容器')
     assert.ok(html.includes('rt-link-icon-svg'), 'TOPIC 图标应以内联 SVG 输出')
-    assert.ok(html.includes('#元宵快乐#'), 'TOPIC 节点应继续显示话题文本')
+    assert.ok(html.includes('>#元宵快乐#</span>'), 'TOPIC 节点应继续显示话题文本')
+}
+
+function testBiliTextPreservesExternalShortcodes() {
+    const text = '[笑哭R][doge]#图1[image_anchor]#'
+    assert.strictEqual(parseRichText([], text), text)
+    assert.strictEqual(parseRichText([{ type: 'RICH_TEXT_NODE_TYPE_TEXT', text }], ''), text)
 }
 
 function run() {
@@ -63,6 +70,7 @@ function run() {
     testTopicAndGoodsUseLinkStyle()
     testPlainSearchTopicNodeUsesTextStyleOnly()
     testTopicDetailNodeRendersInlineIcon()
+    testBiliTextPreservesExternalShortcodes()
     console.log('PASS richtext-node-rendering')
 }
 

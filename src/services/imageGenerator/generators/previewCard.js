@@ -213,7 +213,7 @@ async function finalizePreviewLayout() {
 
     const elements = document.querySelectorAll('.text-content, .orig-text, .article-body, .bangumi-desc')
     for (const element of elements) {
-        if (element.scrollHeight > element.clientHeight) element.classList.add('truncated')
+        if (element.scrollHeight > element.clientHeight + 2) element.classList.add('truncated')
     }
 }
 

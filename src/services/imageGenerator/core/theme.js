@@ -1,6 +1,6 @@
 const ICONS = require('../renderers/icons')
 const config = require('../../../config');
-const { generateUnifiedCSS } = require('../../../utils/designSystem');
+const { DESIGN_SYSTEM, generateUnifiedCSS } = require('../../../utils/designSystem');
 const { getCustomFonts } = require('./formatters');
 const {
     DEFAULT_PREVIEW_ATMOSPHERE_COLOR1,
@@ -294,7 +294,7 @@ function generateCSS(colorData, viewport, options = {}) {
                 background: rgba(15, 20, 28, 0.66);
                 color: white;
                 border: 1px solid rgba(255, 255, 255, 0.18);
-                border-radius: 9px;
+                border-radius: var(--radius-sm);
                 padding: 4px 11px;
                 font-size: 17px;
                 line-height: 1.25;
@@ -457,7 +457,6 @@ function generateCSS(colorData, viewport, options = {}) {
                 bottom: var(--verify-bottom, 10px);
                 width: var(--verify-size, 34px);
                 height: var(--verify-size, 34px);
-                border-radius: 999px;
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
@@ -515,7 +514,7 @@ function generateCSS(colorData, viewport, options = {}) {
                 font-weight: 600;
                 height: 24px;
                 padding: 0 8px;
-                border-radius: 6px;
+                border-radius: var(--radius-xs);
                 background: var(--color-primary);
             }
             .user-level.lv0, .user-level.lv1 { background-color: #bfbfbf; }
@@ -554,7 +553,7 @@ function generateCSS(colorData, viewport, options = {}) {
             .user-medal-badge {
                 display: inline-flex;
                 border: 1px solid var(--color-subtext);
-                border-radius: 4px;
+                border-radius: var(--radius-xs);
                 overflow: hidden;
             }
 
@@ -616,8 +615,8 @@ function generateCSS(colorData, viewport, options = {}) {
                 display: flex;
                 gap: 16px;
                 background: var(--color-soft-bg);
-                border-radius: 12px;
-                padding: 12px;
+                border-radius: var(--radius-lg);
+                padding: var(--spacing-inset);
                 align-items: center;
             }
 
@@ -625,7 +624,7 @@ function generateCSS(colorData, viewport, options = {}) {
                 height: 90px;
                 width: 144px;
                 object-fit: cover;
-                border-radius: 8px;
+                border-radius: var(--radius-inset);
             }
 
             .user-dynamic-video-title {
@@ -719,7 +718,7 @@ function generateCSS(colorData, viewport, options = {}) {
                 width: 360px;
                 height: 480px;
                 aspect-ratio: 3 / 4;
-                border-radius: 14px;
+                border-radius: var(--radius-lg);
                 box-shadow: var(--shadow-md);
             }
             .cover.bangumi { height: 100%; }
@@ -750,7 +749,7 @@ function generateCSS(colorData, viewport, options = {}) {
                 display: inline-flex;
                 align-items: center;
                 gap: 5px;
-                border-radius: 12px;
+                border-radius: var(--radius-md);
                 background: rgba(245, 158, 11, 0.15);
                 color: #BD6500;
                 font-size: 26px;
@@ -779,7 +778,7 @@ function generateCSS(colorData, viewport, options = {}) {
             .season-tags span {
                 background: var(--color-soft-bg);
                 border: 1px solid var(--color-border);
-                border-radius: 8px;
+                border-radius: var(--radius-sm);
                 color: var(--color-subtext);
                 font-size: 15px;
                 font-weight: 500;
@@ -839,8 +838,8 @@ function generateCSS(colorData, viewport, options = {}) {
             .article-excerpt.truncated,
             .article-body.truncated,
             .bangumi-desc.truncated {
-                -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent 100%);
-                mask-image: linear-gradient(to bottom, #000 62%, transparent 100%);
+                -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 1.6em), transparent 100%);
+                mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 1.6em), transparent 100%);
             }
             .video-desc {
                 font-size: 22px;
@@ -1127,7 +1126,7 @@ function generateCSS(colorData, viewport, options = {}) {
                 position: relative;
                 width: 100%;
                 overflow: hidden;
-                border-radius: var(--radius-md);
+                border-radius: var(--radius-lg);
             }
 
             .images-grid .image-item img {
@@ -1203,7 +1202,6 @@ function generateCSS(colorData, viewport, options = {}) {
                 align-items: center;
                 gap: 8px;
                 padding: 7px 14px;
-                border-radius: 999px;
                 font-size: 17px;
                 line-height: 1.15;
                 font-weight: 600;
@@ -1245,7 +1243,7 @@ function generateCSS(colorData, viewport, options = {}) {
                 background: rgba(0, 0, 0, 0.65);
                 color: white;
                 padding: 4px 10px;
-                border-radius: 6px;
+                border-radius: var(--radius-sm);
                 font-size: 20px;
                 font-weight: 500;
                 backdrop-filter: blur(4px);
@@ -1268,17 +1266,26 @@ function generateCSS(colorData, viewport, options = {}) {
             }
 
             .topic-tag, .topic-tag.rt-link-text {
-                display: inline-block;
-                max-width: 100%;
-                vertical-align: baseline;
-                color: var(--color-secondary);
-                background: color-mix(in srgb, currentColor 12%, transparent);
-                border-radius: 999px;
-                padding: 3px 10px;
-                margin: 0 2px;
-                font-size: 0.82em;
+                display: inline;
+                background: none;
+                border-radius: 0;
+                padding: 0;
+                margin: 0 3px 0 0;
+                font-size: 1em;
                 font-weight: 500;
-                -webkit-box-decoration-break: clone;
+                color: var(--color-topic);
+            }
+
+            .title .topic-tag {
+                font-size: 0.76em;
+                font-weight: 500;
+                letter-spacing: 0;
+            }
+
+            .inline-anchor {
+                font-weight: 600;
+                color: var(--color-text);
+                margin-right: 2px;
             }
 
             .rich-link {
@@ -1296,6 +1303,11 @@ function generateCSS(colorData, viewport, options = {}) {
                 color: var(--color-secondary);
                 font-weight: 600;
                 max-width: 100%;
+            }
+
+            .rt-link-inline.topic-link-inline {
+                color: var(--color-topic);
+                font-weight: 500;
             }
 
             .rt-link-icon {
@@ -1470,7 +1482,6 @@ function generateCSS(colorData, viewport, options = {}) {
                 display: flex;
                 align-items: stretch;
                 gap: 14px;
-                border-radius: var(--radius-md);
                 height: 140px;
                 min-height: 120px;
                 max-height: 160px;
@@ -1508,7 +1519,6 @@ function generateCSS(colorData, viewport, options = {}) {
                 justify-content: center;
                 min-height: 30px;
                 padding: 0 12px;
-                border-radius: 999px;
                 background: var(--embedded-resource-badge, var(--color-emphasis));
                 color: #fff;
                 font-size: 18px;
@@ -1533,7 +1543,7 @@ function generateCSS(colorData, viewport, options = {}) {
                 width: auto;
                 height: 100%;
                 aspect-ratio: auto;
-                border-radius: 12px;
+                border-radius: ${DESIGN_SYSTEM.radius.md};
                 background: transparent;
             }
             .embedded-resource-card--compact .embedded-resource-badge:not(.embedded-resource-badge--inline) {
@@ -1653,7 +1663,7 @@ function generateCSS(colorData, viewport, options = {}) {
                 align-items: stretch;
                 gap: 14px;
                 border: 1px solid var(--color-border);
-                border-radius: var(--radius-md);
+                border-radius: var(--radius-lg);
                 height: 140px;
                 overflow: hidden;
                 background: var(--color-soft-bg);
@@ -1675,7 +1685,7 @@ function generateCSS(colorData, viewport, options = {}) {
                 width: auto;
                 height: 100%;
                 aspect-ratio: auto;
-                border-radius: 12px;
+                border-radius: ${DESIGN_SYSTEM.radius.md};
                 background: transparent;
             }
             .opus-link-card-body {
@@ -1840,7 +1850,7 @@ function generateCSS(colorData, viewport, options = {}) {
                 position: relative;
                 min-width: 0;
                 overflow: hidden;
-                border-radius: var(--radius-md);
+                border-radius: var(--radius-lg);
                 border: 1px solid var(--color-border);
             }
             .note-thumb {
@@ -1858,13 +1868,12 @@ function generateCSS(colorData, viewport, options = {}) {
             }
             .live-photo-badge {
                 position: absolute;
-                left: 10px;
-                top: 10px;
+                left: var(--spacing-inset);
+                top: var(--spacing-inset);
                 display: inline-flex;
                 align-items: center;
                 gap: 5px;
                 padding: 4px 10px;
-                border-radius: 999px;
                 background: rgba(15, 20, 28, 0.62);
                 border: 1px solid rgba(255, 255, 255, 0.18);
                 backdrop-filter: blur(8px);
@@ -1874,21 +1883,25 @@ function generateCSS(colorData, viewport, options = {}) {
             }
             .note-more {
                 position: absolute;
-                right: 12px;
-                bottom: 12px;
+                right: var(--spacing-inset);
+                bottom: var(--spacing-inset);
                 padding: 4px 14px;
                 font-size: 22px;
                 font-weight: 700;
                 color: #fff;
                 background: rgba(0, 0, 0, 0.6);
-                border-radius: var(--radius-md);
+                border-radius: var(--radius-inset);
             }
             .xhs-desc {
                 font-size: 22px;
                 line-height: 1.68;
                 color: var(--color-subtext);
-                max-height: calc(22px * 1.68 * 5);
+                max-height: calc(22px * 1.68 * 8);
                 overflow: hidden;
+            }
+            /* Keep alternate font weights from expanding the eight-line box. */
+            .xhs-desc :is(.inline-anchor, .topic-tag) {
+                line-height: normal;
             }
          </style>
      ` + (options.previewLayoutOverrideCss || '');

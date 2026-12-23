@@ -179,10 +179,54 @@ describe('preview template rendering', function () {
         }
     })
 
+    it('keeps continuous corners concentric and avatars, pills and status dots round', async function () {
+        const page = await browserManager.createPage(calculateViewport())
+        try {
+            const style = generateCSS({ gradientMix: 'none' }, calculateViewport())
+            await page.setContent(`${style}<div class="container gradient-bg"><div class="card">
+                <div class="note-thumb-item"><span class="note-more">+3</span></div>
+                <img class="avatar"><span class="live-badge-status">直播中</span>
+            </div></div>`)
+            const corners = await page.evaluate(() => {
+                function corner(selector, pseudo) {
+                    const css = getComputedStyle(document.querySelector(selector), pseudo)
+                    return [css.borderRadius, css.cornerShape]
+                }
+                return {
+                    padding: getComputedStyle(document.querySelector('.container')).padding,
+                    container: corner('.container'),
+                    before: corner('.container', '::before'),
+                    after: corner('.container', '::after'),
+                    card: corner('.card'),
+                    tile: corner('.note-thumb-item'),
+                    more: corner('.note-more'),
+                    avatar: corner('.avatar'),
+                    pill: corner('.live-badge-status'),
+                    dot: corner('.live-badge-status', '::before')
+                }
+            })
+            const continuous = 'superellipse(1.6)'
+            assert.strictEqual(corners.padding, '20px')
+            assert.deepStrictEqual(corners.container, ['44px', continuous])
+            assert.deepStrictEqual(corners.before, corners.container)
+            assert.deepStrictEqual(corners.after, corners.container)
+            assert.deepStrictEqual(corners.card, ['24px', continuous])
+            assert.deepStrictEqual(corners.tile, ['16px', continuous])
+            assert.deepStrictEqual(corners.more, ['6px', continuous])
+            for (const [key, radius] of [['avatar', '50%'], ['pill', '999px'], ['dot', '50%']]) {
+                assert.strictEqual(corners[key][0], radius, key)
+                assert.ok(['round', 'superellipse(1)'].includes(corners[key][1]), key)
+            }
+        } finally {
+            await browserManager.closePage(page)
+        }
+    })
+
     it('uses a bounded portrait backdrop and masks only overflowing text after layout', async function () {
         const page = await browserManager.createPage(calculateViewport())
         try {
             const style = generateCSS({ gradientMix: 'none' }, calculateViewport())
+            const eightLines = Array(8).fill('<span class="inline-anchor">图1</span>正文 <span class="topic-tag">#话题</span>').join('<br>')
             for (const [width, height] of [[90, 160], [160, 90]]) {
                 const source = `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='${width}' height='${height}'/>`
                 await page.setContent(`${style}<div class="cover-container external">
@@ -190,6 +234,8 @@ describe('preview template rendering', function () {
                     <img class="cover video" src="${source}">
                 </div>
                 <div class="text-content article-excerpt">${'摘要'.repeat(500)}</div>
+                <div class="text-content xhs-desc" style="max-height: 295px">${eightLines}</div>
+                <div class="text-content xhs-desc">${eightLines}<br>第九行</div>
                 <div class="text-content video-desc">短简介</div>`)
                 await page.evaluate(finalizePreviewLayout)
                 const result = await page.evaluate(() => {
@@ -200,15 +246,17 @@ describe('preview template rendering', function () {
                         height: cover.offsetHeight,
                         ratio: image.offsetWidth / image.offsetHeight,
                         backdrop: getComputedStyle(cover.querySelector('.cover-backdrop')).display,
-                        masked: [...document.querySelectorAll('.truncated')].map(el => getComputedStyle(el).maskImage)
+                        masked: [...document.querySelectorAll('.text-content')].map(el => getComputedStyle(el).maskImage)
                     }
                 })
                 assert.strictEqual(result.portrait, height > width)
                 assert.strictEqual(result.height, height > width ? 750 : 563)
                 assert.ok(Math.abs(result.ratio - width / height) < 0.01)
                 assert.strictEqual(result.backdrop, height > width ? 'block' : 'none')
-                assert.strictEqual(result.masked.length, 1)
                 assert.match(result.masked[0], /linear-gradient/)
+                assert.strictEqual(result.masked[1], 'none')
+                assert.match(result.masked[2], /linear-gradient/)
+                assert.strictEqual(result.masked[3], 'none')
             }
         } finally {
             await browserManager.closePage(page)

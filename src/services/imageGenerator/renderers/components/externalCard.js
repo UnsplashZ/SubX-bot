@@ -5,7 +5,10 @@ const { renderExternalRichText } = require('./richtext')
 const ICONS = require('../icons')
 
 function renderCardText(text, emojiContext) {
-    return renderExternalRichText(String(text).replace(/(?:\r?\n){3,}/g, '\n\n'), emojiContext)
+    const normalized = String(text)
+        .replace(/[ \t]+(?=\r?\n)/g, '')
+        .replace(/(?:\r?\n[ \t]*){3,}/g, '\n\n')
+    return renderExternalRichText(normalized, emojiContext)
 }
 
 function renderExternalHeader(info, emojiContext, count = '') {

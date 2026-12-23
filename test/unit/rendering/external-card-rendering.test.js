@@ -3,7 +3,7 @@
 
 const assert = require('node:assert/strict')
 const { renderLegacyPreviewBody } = require('../../../src/services/imageGenerator/generators/previewCard')
-const { getTypeConfig } = require('../../../src/services/imageGenerator/core/theme')
+const { generateCSS, getTypeConfig } = require('../../../src/services/imageGenerator/core/theme')
 const {
     renderDouyinVideoContent,
     renderDouyinNoteContent,
@@ -111,6 +111,14 @@ for (const render of [renderDouyinNoteContent, renderDouyinLivePhotoContent, ren
 }
 
 describe('Xiaohongshu description', function () {
+    it('normalizes whitespace-only lines in titles and descriptions while preserving paragraphs', function () {
+        const title = '北京  汤泉 \t\r\n\t\r\n  \r\n#周末[话题]#'
+        const desc = '#图1[image_anchor]#是分布地图  \n\t\n正文\n \n\t\n\n尾段[笑哭R][笑哭R]'
+        const html = renderXhsNoteContent({ data: { title, desc } })
+        assert.ok(html.includes('北京  汤泉<br><br><span class="topic-tag">#周末</span>'))
+        assert.ok(html.includes('<span class="inline-anchor">图1</span>是分布地图<br><br>正文<br><br>尾段😂😂'))
+    })
+
     it('preserves topics and emoji across the previous 200-character cutoff', function () {
         for (const length of [196, 199]) {
             const prefix = '文'.repeat(length)
@@ -119,5 +127,36 @@ describe('Xiaohongshu description', function () {
             const text = `${prefix}🌸<span class="topic-tag">#春日旅行#</span><br><br>尾段`
             assert.ok(html.includes(`<div class="text-content xhs-desc">${text}</div>`))
         }
+    })
+})
+
+describe('inline topic and overflow styles', function () {
+    const css = generateCSS({}, { width: 1000 }).replace(/\s+/g, ' ')
+
+    function rule(selector) {
+        const start = css.indexOf(`${selector} {`)
+        assert.notEqual(start, -1, selector)
+        return css.slice(start, css.indexOf('}', start))
+    }
+
+    it('uses theme-specific inline topic colors and a smaller title size', function () {
+        assert.ok(rule(':root').includes('--color-topic: #3E5E7E;'))
+        assert.ok(rule('.theme-dark').includes('--color-topic: #91B2D4;'))
+        const topic = rule('.topic-tag, .topic-tag.rt-link-text')
+        for (const style of ['display: inline;', 'background: none;', 'border-radius: 0;', 'padding: 0;',
+            'margin: 0 3px 0 0;', 'font-size: 1em;', 'font-weight: 500;', 'color: var(--color-topic);']) {
+            assert.ok(topic.includes(style), style)
+        }
+        assert.ok(rule('.title .topic-tag').includes('font-size: 0.76em; font-weight: 500; letter-spacing: 0;'))
+        assert.ok(rule('.rt-link-inline.topic-link-inline').includes('color: var(--color-topic); font-weight: 500;'))
+        assert.ok(rule('.inline-anchor').includes('font-weight: 600; color: var(--color-text); margin-right: 2px;'))
+    })
+
+    it('shows eight note lines and limits the overflow fade to the last 1.6em', function () {
+        assert.ok(rule('.xhs-desc').includes('max-height: calc(22px * 1.68 * 8);'))
+        const mask = rule('.text-content.truncated, .orig-text.truncated, .article-excerpt.truncated, .article-body.truncated, .bangumi-desc.truncated')
+        const gradient = 'linear-gradient(to bottom, #000 0%, #000 calc(100% - 1.6em), transparent 100%)'
+        assert.ok(mask.includes(` -webkit-mask-image: ${gradient};`))
+        assert.ok(mask.includes(` mask-image: ${gradient};`))
     })
 })

@@ -34,6 +34,33 @@ describe('cacheManager freshness semantics', function () {
         }
     })
 
+    it('保留已有安全缓存键的文件名', async function () {
+        for (const key of ['user:123:test', 'dynamic:123:456', 'video_BV1a-b.c']) {
+            await cacheManager.set(key, { key })
+            const saved = JSON.parse(await fs.readFile(path.join(tempDir, `${key}.json`), 'utf8'))
+            assert.deepStrictEqual(saved.payload, { key })
+            assert.deepStrictEqual(await cacheManager.get(key), { key })
+        }
+    })
+
+    it('短链、路径分隔符与字面量转义序列分别读写为独立的扁平缓存文件', async function () {
+        const cases = [
+            ['xhs_short_o/AKDqbzy6CKy', 'xhs_short_o%2FAKDqbzy6CKy'],
+            ['xhs_short_o%2FAKDqbzy6CKy', 'xhs_short_o%252FAKDqbzy6CKy'],
+            ['xhs_short_a/abc?x=1', 'xhs_short_a%2Fabc%3Fx=1'],
+            ['a\\b?*"<>|\0', 'a%5Cb%3F%2A%22%3C%3E%7C%00'],
+            ['../a/..\\b...c', '%2E%2E%2Fa%2F%2E%2E%5Cb%2E%2E%2Ec']
+        ]
+        for (const [key, encoded] of cases) {
+            assert.strictEqual(cacheManager._resolveCacheFilePath(key), path.join(tempDir, `${encoded}.json`))
+            await cacheManager.set(key, { key })
+        }
+        assert.deepStrictEqual((await fs.readdir(tempDir)).sort(), cases.map(([, name]) => `${name}.json`).sort())
+        for (const [key] of cases) {
+            assert.deepStrictEqual(await cacheManager.get(key), { key })
+        }
+    })
+
     it('读取缓存不应延长其 TTL', async function () {
         const cacheKey = 'user:123:test'
         const filePath = path.join(tempDir, `${cacheKey}.json`)

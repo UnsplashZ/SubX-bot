@@ -119,13 +119,9 @@ function buildSubscriptionListHtml(data, {
             }
             .container {
                 display: block;
-                padding: 20px;
-                border-radius: 36px;
-                font-variant-numeric: tabular-nums;
             }
             .card {
                 padding: 30px 32px;
-                border-radius: 20px;
                 color: var(--color-text);
             }
             .header {
@@ -152,7 +148,6 @@ function buildSubscriptionListHtml(data, {
                 font-weight: 600;
                 color: var(--color-subtext);
                 background: var(--color-soft-bg);
-                border-radius: 999px;
             }
             .user-list, .bangumi-list {
                 display: grid;
@@ -167,7 +162,7 @@ function buildSubscriptionListHtml(data, {
                 padding: 14px;
                 background: var(--color-soft-bg);
                 border: 1px solid var(--color-border);
-                border-radius: 14px;
+                border-radius: var(--radius-lg);
             }
             .avatar-container {
                 position: relative;
@@ -229,7 +224,7 @@ function buildSubscriptionListHtml(data, {
                 padding: 20px;
                 background: var(--color-soft-bg);
                 border: 1px dashed var(--color-border);
-                border-radius: 14px;
+                border-radius: var(--radius-lg);
             }
         </style>
     </head>

@@ -24,6 +24,14 @@ class CacheManager {
         }
     }
 
+    _resolveCacheFilePath(key) {
+        // Escape the percent prefix too, so literal escape sequences stay distinct.
+        const fileKey = String(key)
+            .replace(/[%/\\?*"<>|\0]/g, char => '%' + char.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'))
+            .replace(/\.{2,}/g, dots => '%2E'.repeat(dots.length));
+        return path.join(this.cacheDir, `${fileKey}.json`);
+    }
+
     /**
      * Get data from cache
      * @param {string} key - Cache key
@@ -33,7 +41,7 @@ class CacheManager {
     async get(key, ttlSeconds) {
         await this.initPromise;
         try {
-            const filePath = path.join(this.cacheDir, `${key}.json`);
+            const filePath = this._resolveCacheFilePath(key);
             const stats = await fs.stat(filePath);
             const raw = await fs.readFile(filePath, 'utf8');
             const parsed = JSON.parse(raw);
@@ -74,7 +82,7 @@ class CacheManager {
     async set(key, data, ttlSeconds) {
         await this.initPromise;
         try {
-            const filePath = path.join(this.cacheDir, `${key}.json`);
+            const filePath = this._resolveCacheFilePath(key);
             const wrapped = {
                 __cacheMeta: {
                     fetchedAt: Date.now(),

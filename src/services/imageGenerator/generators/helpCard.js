@@ -153,13 +153,9 @@ function buildHelpCardHtml(type = 'user', { isNight = false, color1, color2, fon
             }
             .container {
                 display: block;
-                padding: 20px;
-                border-radius: 36px;
-                font-variant-numeric: tabular-nums;
             }
             .card {
                 padding: 30px 32px;
-                border-radius: 20px;
                 color: var(--color-text);
             }
             .header {
@@ -193,13 +189,13 @@ function buildHelpCardHtml(type = 'user', { isNight = false, color1, color2, fon
                 align-items: center;
                 padding: 10px 16px;
                 background: var(--color-soft-bg);
-                border-radius: 10px;
+                border-radius: var(--radius-md);
             }
             .cmd-code {
                 justify-self: start;
                 overflow-wrap: anywhere;
                 padding: 5px 10px;
-                border-radius: 8px;
+                border-radius: var(--radius-xs);
                 background: rgba(0, 140, 190, 0.08);
                 color: #066C92;
                 font: 600 19px/1.4 'Consolas', 'Monaco', monospace;
@@ -216,7 +212,6 @@ function buildHelpCardHtml(type = 'user', { isNight = false, color1, color2, fon
             .cmd-tag {
                 padding: 2px 9px;
                 border: 1px solid currentColor;
-                border-radius: 999px;
                 font-size: 14px;
                 font-weight: 600;
             }
@@ -230,9 +225,9 @@ function buildHelpCardHtml(type = 'user', { isNight = false, color1, color2, fon
                 gap: 12px;
             }
             .platform-group {
-                padding: 14px;
+                padding: var(--spacing-inset);
                 border: 1px solid var(--color-border);
-                border-radius: 14px;
+                border-radius: var(--radius-lg);
             }
             .platform-group:first-child {
                 grid-column: 1 / -1;
@@ -261,7 +256,7 @@ function buildHelpCardHtml(type = 'user', { isNight = false, color1, color2, fon
                 color: var(--color-subtext);
                 padding: 8px 10px;
                 font-size: 16px;
-                border-radius: 10px;
+                border-radius: var(--radius-inset);
             }
             .platform-list svg {
                 width: 20px;

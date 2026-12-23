@@ -31,6 +31,9 @@ describe('subscription list image rendering', () => {
             bangumis: [{ title: '番剧 <特别篇>' }]
         })
         assert.match(html, /body\s*\{[^}]*width: 1000px/)
+        assert.doesNotMatch(html, /border-radius:\s*(36|20)px/)
+        assert.match(html, /\.user-card, \.bangumi-card\s*\{[^}]*border-radius: var\(--radius-lg\)/)
+        assert.match(html, /\.empty-tip\s*\{[^}]*border-radius: var\(--radius-lg\)/)
         assert.match(html, /\.header h1\s*\{[^}]*font-size: 34px;[^}]*font-weight: 700/)
         assert.doesNotMatch(html, /background-clip:\s*text/)
         assert.match(html, /\.section-title\s*\{[^}]*font-size: 22px/)

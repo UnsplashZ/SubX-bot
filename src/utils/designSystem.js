@@ -11,16 +11,19 @@ const DESIGN_SYSTEM = {
     },
     
     // 统一圆角
+    cornerShape: 'superellipse(1.6)',
     radius: {
-        sm: '6px',
-        md: '10px',
-        lg: '14px',
-        card: '20px',
-        container: '36px'
+        xs: '6px',
+        sm: '8px',
+        md: '12px',
+        lg: '16px',
+        card: '24px',
+        container: '44px'
     },
     
     // 统一间距
     spacing: {
+        inset: '10px',
         container: '20px',
         section: '28px',        // 章节间距
         item: '16px'            // 项目间距
@@ -72,15 +75,19 @@ function generateUnifiedCSS(colorData, viewport, options = {}) {
                 /* 强调色 */
                 --color-primary: ${currentType?.color || '#FB7299'};
                 --color-secondary: #007FA9;
+                --color-topic: #3E5E7E;
                 --color-icon: #8592A7;
                 --color-emphasis: #FF6699;
 
                 /* 统一圆角 */
+                --corner-shape: ${DESIGN_SYSTEM.cornerShape};
+                --radius-xs: ${DESIGN_SYSTEM.radius.xs};
                 --radius-sm: ${DESIGN_SYSTEM.radius.sm};
                 --radius-md: ${DESIGN_SYSTEM.radius.md};
                 --radius-lg: ${DESIGN_SYSTEM.radius.lg};
                 --radius-card: ${DESIGN_SYSTEM.radius.card};
-                --radius-container: ${DESIGN_SYSTEM.radius.container};
+                --radius-container: calc(var(--radius-card) + var(--spacing-container));
+                --radius-inset: calc(var(--radius-lg) - var(--spacing-inset));
 
                 /* 统一阴影 */
                 --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.06);
@@ -97,9 +104,23 @@ function generateUnifiedCSS(colorData, viewport, options = {}) {
                 --font-small: ${DESIGN_SYSTEM.typography.small};
 
                 /* 统一间距 */
+                --spacing-inset: ${DESIGN_SYSTEM.spacing.inset};
                 --spacing-container: ${DESIGN_SYSTEM.spacing.container};
                 --spacing-section: ${DESIGN_SYSTEM.spacing.section};
                 --spacing-item: ${DESIGN_SYSTEM.spacing.item};
+            }
+
+            /* Pseudo-elements must follow :where() to match in Chromium. */
+            :where(*), :where(*)::before, :where(*)::after {
+                corner-shape: var(--corner-shape);
+            }
+            :where(
+                .avatar, .orig-author-avatar, .author-verify-badge,
+                .charging-mark, .live-badge-status, .live-photo-badge,
+                .embedded-resource-badge, .cmd-tag, .count-badge
+            ), :where(.live-badge-status)::before {
+                corner-shape: round;
+                border-radius: 999px;
             }
 
             /* 深色主题 */
@@ -115,6 +136,7 @@ function generateUnifiedCSS(colorData, viewport, options = {}) {
                 --color-primary: ${badgeColor || '#FB7299'};
 
                 --color-secondary: #60D6FF;
+                --color-topic: #91B2D4;
                 --color-icon: #8593A9;
                 --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.12);
                 --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.18);
@@ -256,7 +278,6 @@ function generateUnifiedCSS(colorData, viewport, options = {}) {
                 gap: 4px;
                 margin-left: 4px;
                 padding: 3px 10px;
-                border-radius: 999px;
                 font-size: 14px;
                 font-weight: 600;
                 line-height: 1.2;
@@ -424,7 +445,6 @@ function generateUnifiedCSS(colorData, viewport, options = {}) {
                 color: white;
                 font-size: 14px;
                 padding: 2px 8px;
-                border-radius: 10px;
                 font-weight: bold;
             }
 

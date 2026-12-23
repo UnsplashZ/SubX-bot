@@ -18,6 +18,15 @@ const TEXT_LINK_TYPES = new Set([
     'RICH_TEXT_NODE_TYPE_URL'
 ])
 
+const XHS_EMOJI = {
+    '[笑哭R]': '😂', '[微笑R]': '🙂', '[赞R]': '👍', '[捂脸R]': '🤦',
+    '[偷笑R]': '🤭', '[哭惹R]': '🥺', '[害羞R]': '☺️', '[派对R]': '🥳',
+    '[哇R]': '🤩', '[暗中观察R]': '👀', '[石化R]': '🗿', '[生气R]': '😠',
+    '[飞吻R]': '😘', '[色色R]': '😍', '[斜眼R]': '😒', '[失望R]': '😞',
+    '[汗颜R]': '😓', '[鼓掌R]': '👏', '[大笑R]': '😆', '[开心R]': '😄',
+    '[流泪R]': '😢', '[爱心R]': '❤️', '[doge]': '🐶'
+}
+
 function escapeHtml(text) {
     return String(text || '')
         .replace(/&/g, '&amp;')
@@ -77,16 +86,17 @@ function renderIconLink(node, extraClassName = '') {
     const iconHtml = iconSvg
         ? `<span class="rt-link-icon">${iconSvg}</span>`
         : ''
-    return `<span class="rt-link-inline">${iconHtml}${renderTextLink(node, extraClassName)}</span>`
+    const className = extraClassName === 'topic-tag' ? 'rt-link-inline topic-link-inline' : 'rt-link-inline'
+    return `<span class="${className}">${iconHtml}${renderTextLink(node, extraClassName)}</span>`
 }
 
 function renderEmojiImage(iconUrl, altText) {
     if (!iconUrl) return escapeHtml(altText)
     const safeAlt = escapeAttr(altText)
-    return `<img class="emoji" src="${iconUrl}" alt="${safeAlt}" />`
+    return `<img class="emoji" src="${escapeAttr(iconUrl)}" alt="${safeAlt}" />`
 }
 
-function renderTextWithEmojiFallback(text, emojiContext = null) {
+function renderTextWithEmojiFallback(text, emojiContext = null, shortcodes = null) {
     const rawText = String(text || '')
     if (!rawText) return ''
 
@@ -98,15 +108,12 @@ function renderTextWithEmojiFallback(text, emojiContext = null) {
             if (matched?.iconUrl) {
                 return renderEmojiImage(matched.iconUrl, part)
             }
+            if (shortcodes?.[part]) return shortcodes[part]
         }
         return escapeHtml(part)
     }).join('')
 }
 
-/**
- * 渲染抖音 / 小红书的纯文本描述，补齐平台常见的 #话题#、@用户和 URL。
- * 不解析为可执行 HTML，所有普通文本和属性值都经过现有安全转义流程。
- */
 // 话题字符的终止符：空白、# 、HTML 特殊字符与常见中英文标点（话题内容不含这些字符）
 const TOPIC_STOP_CHARS = new Set(['#', '<', '>', '"', "'", '&', '@',
     ' ', '\t', '\r', '\n', '\u00a0',
@@ -148,23 +155,22 @@ function matchTopicRun(text, start) {
     return { segments, closed, end: i }
 }
 
-function renderTopicRun(span, run, emojiContext) {
+function renderTopicRun(span, run, renderText) {
     // 链式话题：每个话题独立标签，空格分隔（原串无空格的写法渲染出来更易读）
     if (run.segments.length > 1) {
         return run.segments
-            .map(seg => `<span class="topic-tag">#${renderTextWithEmojiFallback(seg, emojiContext)}</span>`)
+            .map(seg => `<span class="topic-tag">#${renderText(seg)}</span>`)
             .join(' ')
     }
     // 闭合单话题：保留原样（含两个 #）
     if (run.closed) {
-        return `<span class="topic-tag">${renderTextWithEmojiFallback(span.slice(run.start, run.end), emojiContext)}</span>`
+        return `<span class="topic-tag">${renderText(span.slice(run.start, run.end))}</span>`
     }
     // 开式单话题："#穿搭"
-    return `<span class="topic-tag">#${renderTextWithEmojiFallback(run.segments[0], emojiContext)}</span>`
+    return `<span class="topic-tag">#${renderText(run.segments[0])}</span>`
 }
 
-// 渲染两个 URL/@ 令牌之间的普通文本片段，其中可能包含 # 话题串
-function renderPlainSpan(span, emojiContext) {
+function renderTopicSpan(span, renderText) {
     let html = ''
     let cursor = 0
     let idx = span.indexOf('#')
@@ -176,48 +182,45 @@ function renderPlainSpan(span, emojiContext) {
             continue
         }
         run.start = idx
-        html += renderTextWithEmojiFallback(span.slice(cursor, idx), emojiContext)
-        html += renderTopicRun(span, run, emojiContext)
+        html += renderText(span.slice(cursor, idx))
+        html += renderTopicRun(span, run, renderText)
         cursor = run.end
         idx = span.indexOf('#', run.end)
     }
 
-    return html + renderTextWithEmojiFallback(span.slice(cursor), emojiContext)
+    return html + renderText(span.slice(cursor))
+}
+
+function renderPlainSpan(rawText, renderText) {
+    // Match whole entities before scanning generic topics, keeping URL fragments and @ inside labels intact.
+    const tokenPattern = /#([^#\n[\]]+?)\[([^\s#[\]]+)\]#|https?:\/\/[^\s<>"']+|@[^\s#@，。！？、；：:（）()[\]{}<>]+/gu
+    let cursor = 0
+    let html = ''
+
+    for (const match of rawText.matchAll(tokenPattern)) {
+        const [token, label, marker] = match
+        html += renderTopicSpan(rawText.slice(cursor, match.index), renderText)
+        if (marker) {
+            const kind = marker.trim().toLowerCase()
+            html += kind === '话题' || kind === 'topic'
+                ? `<span class="topic-tag">#${renderText(label)}</span>`
+                : `<span class="inline-anchor">${renderText(label)}</span>`
+        } else if (token.startsWith('@')) {
+            html += `<span class="at-user">${renderText(token)}</span>`
+        } else {
+            const url = token.replace(/[。，、！？；：:,.!?;]+$/u, '')
+            html += `<span class="rich-link external-link" title="${escapeAttr(url)}">${escapeHtml(url)}</span>`
+            html += renderText(token.slice(url.length))
+        }
+        cursor = match.index + token.length
+    }
+
+    return html + renderTopicSpan(rawText.slice(cursor), renderText)
 }
 
 function renderExternalRichText(text, emojiContext = null) {
-    const rawText = String(text || '')
-    if (!rawText) return ''
-
-    // URL 与 @ 令牌仍走正则；# 话题由 renderPlainSpan 单独扫描（需要链式切分逻辑）
-    const tokenPattern = /https?:\/\/[^\s<>"']+|@[^\s#@，。！？、；：:（）()[\]{}<>]+/gu
-    let cursor = 0
-    let html = ''
-    let match
-
-    while ((match = tokenPattern.exec(rawText))) {
-        const original = match[0]
-        let token = original
-        let trailing = ''
-        if (/^https?:\/\//i.test(token)) {
-            const trailingMatch = token.match(/[。，、！？；：:，,.!?;]+$/u)
-            if (trailingMatch) {
-                trailing = trailingMatch[0]
-                token = token.slice(0, -trailing.length)
-            }
-        }
-
-        html += renderPlainSpan(rawText.slice(cursor, match.index), emojiContext)
-        if (/^https?:\/\//i.test(token)) {
-            html += `<span class="rich-link external-link" title="${escapeAttr(token)}">${renderTextWithEmojiFallback(token, emojiContext)}</span>`
-        } else {
-            html += `<span class="at-user">${renderTextWithEmojiFallback(token, emojiContext)}</span>`
-        }
-        if (trailing) html += renderTextWithEmojiFallback(trailing, emojiContext)
-        cursor = match.index + original.length
-    }
-
-    return html + renderPlainSpan(rawText.slice(cursor), emojiContext)
+    const renderText = part => renderTextWithEmojiFallback(part, emojiContext, XHS_EMOJI)
+    return renderPlainSpan(String(text || ''), renderText)
 }
 
 function renderUnknownNodeText(text, emojiContext = null) {
