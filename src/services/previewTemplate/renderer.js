@@ -111,7 +111,11 @@ function insertGenericNodes(html, template, viewModel) {
     for (const [parentId, chunks] of Object.entries(insertions)) {
         const addition = chunks.join('')
         if (!addition) continue
-        const pattern = new RegExp(`(<[a-zA-Z][^>]*\\sdata-template-node-id="${escapeRegExp(parentId)}"[^>]*>)`)
+        // Keep the in-card strip first when a template prepends custom card content.
+        const strip = template.nodesById[parentId].role === 'card'
+            ? /(?:\s*<div [^>]*data-layout-key="typeBadge"[^>]*>[\s\S]*?<\/div>)?/.source
+            : ''
+        const pattern = new RegExp(`<[a-zA-Z][^>]*\\sdata-template-node-id="${escapeRegExp(parentId)}"[^>]*>${strip}`)
         if (!pattern.test(output)) {
             throw new PreviewTemplateValidationError(`generic insertion parent not found: ${parentId}`, {
                 statusCode: 422,
@@ -119,7 +123,7 @@ function insertGenericNodes(html, template, viewModel) {
                 nodeId: parentId
             })
         }
-        output = output.replace(pattern, `$1${addition}`)
+        output = output.replace(pattern, match => match + addition)
     }
     return output
 }

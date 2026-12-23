@@ -298,7 +298,7 @@ function validateRolePolicy(template, type) {
         if (isLegacy) {
             if (seenRoles.has(role)) throw new PreviewTemplateValidationError(`duplicate role: ${role}`)
             seenRoles.set(role, id)
-            if (required.has(role) && node.visible === false) {
+            if (required.has(role) && role !== 'typeBadge' && node.visible === false) {
                 throw new PreviewTemplateValidationError(`required role cannot be hidden: ${role}`)
             }
             if (node.layout?.mode === 'absolute') {

@@ -120,12 +120,12 @@ function renderArticleContent(data, emojiContext = null) {
             <div class="header" data-layout-key="header">
                 <div class="header-left">
                     <div class="${avatarWrapperClass}" data-layout-key="avatar">
-                        <img class="avatar ${authorDecoration.pendantUrl ? 'no-border' : 'no-frame'}" src="${authorFace}" onerror="this.src='https://i0.hdslb.com/bfs/face/member/noface.jpg'">
-                        ${authorDecoration.pendantUrl ? `<img class="avatar-frame" src="${escapeHtml(authorDecoration.pendantUrl)}" />` : ''}
+                        <img class="avatar ${authorDecoration.pendantUrl ? 'no-border' : 'no-frame'}" src="${escapeHtml(authorFace)}" onerror="this.onerror=null;this.src='https://i0.hdslb.com/bfs/face/member/noface.jpg'">
+                        ${authorDecoration.pendantUrl ? `<img class="avatar-frame" src="${escapeHtml(authorDecoration.pendantUrl)}" onerror="this.style.display='none'" />` : ''}
                         ${verifyBadgeHtml}
                     </div>
                     <div class="user-info">
-                        <span class="user-name" data-layout-key="authorName">${escapeHtml(info.author_name || 'Unknown')}
+                        <span class="user-name" data-layout-key="authorName"><span class="author-label">${escapeHtml(info.author_name || 'Unknown')}</span>
                             ${authorDecoration.level ? `<span class="user-level lv${authorDecoration.level}">Lv${authorDecoration.level}</span>` : ''}
                         </span>
                         <span class="pub-time" data-layout-key="pubTime">${pubDate}</span>
@@ -134,7 +134,7 @@ function renderArticleContent(data, emojiContext = null) {
                 <div class="header-right">
                     ${authorDecoration.cardUrl ? `
                         <div class="decoration-card-wrapper" data-layout-key="decorationCard">
-                            <img class="decoration-card" src="${escapeHtml(authorDecoration.cardUrl)}" />
+                            <img class="decoration-card" src="${escapeHtml(authorDecoration.cardUrl)}" onerror="this.style.display='none'" />
                             ${authorDecoration.fanNumber ? `<span class="serial-badge" style="--serial-color: ${escapeHtml(authorDecoration.fanColor)};">No.${escapeHtml(String(authorDecoration.fanNumber))}</span>` : ''}
                         </div>
                     ` : ''}
@@ -149,8 +149,8 @@ function renderArticleContent(data, emojiContext = null) {
             <div class="text-content article-excerpt" data-layout-key="text">${contentHtml}</div>
             <div class="stats article-stats" data-layout-key="stats">
                 <span class="stat-item">${ICONS.share} ${formatNumber(stats.share)}</span>
-                <span class="stat-item">${ICONS.like} ${formatNumber(stats.like)}</span>
                 <span class="stat-item">${ICONS.comment} ${formatNumber(stats.reply)}</span>
+                <span class="stat-item">${ICONS.like} ${formatNumber(stats.like)}</span>
             </div>
         </div>
     `;

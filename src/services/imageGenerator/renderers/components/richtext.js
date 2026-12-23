@@ -25,7 +25,7 @@ function escapeHtml(text) {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#039;')
-        .replace(/\n/g, '<br>')
+        .replace(/\r\n?|\n/g, '<br>')
 }
 
 function escapeAttr(text) {
@@ -234,8 +234,9 @@ function renderUnknownNodeText(text, emojiContext = null) {
  * @returns {String} HTML 字符串
  */
 function parseRichText(nodes, rawText, emojiContext = null) {
+    let html
     if (nodes && nodes.length > 0) {
-        return nodes.map(node => {
+        html = nodes.map(node => {
             const type = node?.type
             const text = node?.text
 
@@ -274,9 +275,10 @@ function parseRichText(nodes, rawText, emojiContext = null) {
 
             return renderUnknownNodeText(text, emojiContext)
         }).join('')
+    } else {
+        html = renderTextWithEmojiFallback(rawText, emojiContext)
     }
-
-    return renderTextWithEmojiFallback(rawText, emojiContext)
+    return html.replace(/(?:<br>){3,}/g, '<br><br>')
 }
 
 module.exports = {

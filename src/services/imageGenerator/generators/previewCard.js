@@ -1,3 +1,5 @@
+const ICONS = require('../renderers/icons')
+const { renderUnifiedTypeBadge } = require('../../../utils/designSystem')
 const browserManager = require('../core/browser');
 const { isNightMode, calculateViewport, getTypeConfig, calculateColors, generateCSS } = require('../core/theme');
 const { renderVideoContent } = require('../renderers/video');
@@ -69,18 +71,13 @@ function renderTypeBadge(type, data, groupId, currentType) {
         ? labelConfig[subtype]
         : (labelConfig && labelConfig[type] !== false);
 
-    if (!isVisible) return '';
-
     const isCharging = detectChargingContent(type, data)
     const layoutAttr = isEditableType(type) ? ' data-layout-key="typeBadge"' : ''
-    // 抖音品牌底色偏深：图标用反白剪影，与徽章文字颜色保持一致（浅色/深色模式通用）
-    const badgeClass = type.startsWith('douyin') ? 'type-badge type-badge--douyin' : 'type-badge'
-    return `
-        <div class="${badgeClass}"${layoutAttr}>
-            <span class="badge-icon">${currentType.icon}</span>
-            <span>${currentType.label}</span>
-            ${isCharging ? '<span class="charging-mark" title="充电专属" aria-label="充电专属">⚡</span>' : ''}
-        </div>`;
+    return renderUnifiedTypeBadge(type, currentType.label, currentType.icon, isVisible, {
+        layoutAttr,
+        platform: currentType.platform,
+        chargingIcon: isCharging ? ICONS.charging : ''
+    })
 }
 
 function buildColorSummary(colorData = {}) {
@@ -106,44 +103,29 @@ function normalizeRenderOverrides(type, renderOverrides = {}) {
     })
 }
 
-function renderContentHtml(type, data, showId, emojiContext) {
-    if (type === 'video') {
-        return renderVideoContent(data, emojiContext);
-    } else if (type === 'bangumi') {
-        return renderBangumiContent(data, emojiContext);
-    } else if (type === 'article') {
-        return renderArticleContent(data, emojiContext);
-    } else if (type === 'live') {
-        return renderLiveContent(data, emojiContext);
-    } else if (type === 'dynamic') {
-        return renderDynamicContent(data, emojiContext);
-    } else if (type === 'interactive_video') {
-        return renderVideoContent(data, emojiContext);
-    } else if (type === 'user') {
-        return renderUserContent(data, showId, emojiContext);
-    } else if (type === 'douyin_video') {
-        return renderDouyinVideoContent(data, emojiContext);
-    } else if (type === 'douyin_note') {
-        return renderDouyinNoteContent(data, emojiContext);
-    } else if (type === 'douyin_live_photo') {
-        return renderDouyinLivePhotoContent(data, emojiContext);
-    } else if (type === 'xhs_video') {
-        return renderXhsVideoContent(data, emojiContext);
-    } else if (type === 'xhs_note') {
-        return renderXhsNoteContent(data, emojiContext);
-    }
-    return renderGenericContent(data, emojiContext);
+const contentRenderers = {
+    video: renderVideoContent,
+    interactive_video: renderVideoContent,
+    bangumi: renderBangumiContent,
+    article: renderArticleContent,
+    live: renderLiveContent,
+    dynamic: renderDynamicContent,
+    douyin_video: renderDouyinVideoContent,
+    douyin_note: renderDouyinNoteContent,
+    douyin_live_photo: renderDouyinLivePhotoContent,
+    xhs_video: renderXhsVideoContent,
+    xhs_note: renderXhsNoteContent
 }
 
 function renderLegacyPreviewBody(type, data, groupId, showId, typeConfig, emojiContext) {
-    const contentHtml = renderContentHtml(type, data, showId, emojiContext)
-    const typeBadgeHtml = renderTypeBadge(type, data, groupId, typeConfig);
+    const typeBadgeHtml = renderTypeBadge(type, data, groupId, typeConfig)
+    const render = Object.hasOwn(contentRenderers, type) ? contentRenderers[type] : renderGenericContent
+    const content = type === 'user'
+        ? renderUserContent(data, showId, emojiContext)
+        : render(data, emojiContext)
     const cardLayoutAttr = isEditableType(type) ? ' data-layout-key="card"' : ''
-    return `
-                    ${typeBadgeHtml}
-                    <div class="card"${cardLayoutAttr}>
-                        ${contentHtml}
-                    </div>`
+    const cardClass = type === 'bangumi' ? 'card card--bangumi' : 'card'
+    return `<div class="${cardClass}"${cardLayoutAttr}>${typeBadgeHtml}${content}</div>`
 }
 
 async function buildPreviewRenderArtifacts(data, type, groupId, show_id = true, options = {}) {
@@ -221,6 +203,20 @@ async function buildPreviewRenderArtifacts(data, type, groupId, show_id = true, 
     };
 }
 
+// Runs inside the page after images have loaded and before measuring template nodes.
+async function finalizePreviewLayout() {
+    await document.fonts.ready
+    const cover = document.querySelector('.cover-container.external img.cover.video')
+    if (cover && cover.naturalHeight > cover.naturalWidth) {
+        cover.closest('.cover-container').classList.add('cover-container--portrait')
+    }
+
+    const elements = document.querySelectorAll('.text-content, .orig-text, .article-body, .bangumi-desc')
+    for (const element of elements) {
+        if (element.scrollHeight > element.clientHeight) element.classList.add('truncated')
+    }
+}
+
 async function generatePreviewCardArtifacts(data, type, groupId, show_id = true, options = {}) {
     return browserManager.withRetry(async () => {
         await browserManager.init();
@@ -253,7 +249,7 @@ async function generatePreviewCardArtifacts(data, type, groupId, show_id = true,
                         return ''
                     }
                     const waitImageReady = (img, timeoutMs = 10000) => new Promise((resolve) => {
-                        if (img.complete && img.naturalWidth > 0) return resolve()
+                        if (img.complete) return resolve()
                         const timer = setTimeout(() => resolve(), timeoutMs)
                         const done = () => {
                             clearTimeout(timer)
@@ -293,14 +289,7 @@ async function generatePreviewCardArtifacts(data, type, groupId, show_id = true,
                 })
             }
 
-            await page.evaluate(() => {
-                const elements = document.querySelectorAll('.text-content, .orig-text, .article-body');
-                elements.forEach(el => {
-                    if (el.scrollHeight > el.clientHeight) {
-                        el.classList.add('truncated');
-                    }
-                });
-            });
+            await page.evaluate(finalizePreviewLayout)
 
             const element = await page.$('.container');
             if (!element) throw new Error('Container element not found');
@@ -370,5 +359,6 @@ module.exports = {
     generatePreviewCardArtifacts,
     detectChargingContent,
     renderTypeBadge,
-    renderLegacyPreviewBody
+    renderLegacyPreviewBody,
+    finalizePreviewLayout
 };

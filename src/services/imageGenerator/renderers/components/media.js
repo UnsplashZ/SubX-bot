@@ -1,6 +1,14 @@
-const { formatNumber, escapeHtml } = require('../../core/formatters');
+const { formatDuration, formatNumber, escapeHtml } = require('../../core/formatters');
 const { parseRichText } = require('./richtext');
 const ICONS = require('../icons');
+
+function renderCoverChips(duration, videos) {
+    if (!(duration > 0 || videos > 1)) return ''
+    return `<div class="cover-bottom-right">
+        ${videos > 1 ? `<span class="cover-meta-chip cover-parts">${Number(videos)}P</span>` : ''}
+        ${duration > 0 ? `<span class="cover-meta-chip">${formatDuration(duration)}</span>` : ''}
+    </div>`
+}
 
 function toSafeNumber(value) {
     const num = Number(value)
@@ -138,7 +146,7 @@ function renderMediaHtml(images, videoCard, isOrig) {
 
     if (imageItems.length === 1) {
          const cls = isOrig ? 'single-image is-orig' : 'dynamic-image';
-         return `<img class="${cls}" src="${imageItems[0].url}">`;
+         return `<img class="${cls}" src="${escapeHtml(imageItems[0].url)}">`;
     } else if (imageItems.length > 1) {
          const maxImages = 9;
          const displayImages = imageItems.slice(0, maxImages);
@@ -147,11 +155,12 @@ function renderMediaHtml(images, videoCard, isOrig) {
          const gridClass = (count === 2 || count === 4) ? 'cols-2' : '';
          return `
             <div class="images-grid ${gridClass} ${isOrig ? 'is-orig' : ''}">
-                ${displayImages.map(item => {
+                ${displayImages.map((item, index) => {
                     const typeTag = resolveImageTypeTag(item)
                     return `
                         <div class="image-item">
-                            <img src="${item.url}">
+                            <img src="${escapeHtml(item.url)}">
+                            ${index === maxImages - 1 && imageItems.length > maxImages ? `<span class="image-more">+${imageItems.length - maxImages}</span>` : ''}
                             ${typeTag ? `<span class="image-type-badge">${typeTag}</span>` : ''}
                         </div>
                     `
@@ -162,14 +171,14 @@ function renderMediaHtml(images, videoCard, isOrig) {
              return `
                 <div class="live-rcmd-card">
                     <div class="cover-container">
-                        <img class="live-rcmd-cover" src="${videoCard.cover}">
+                        <img class="live-rcmd-cover" src="${escapeHtml(videoCard.cover)}">
                         ${videoCard.liveBadge ? `<div class="live-rcmd-badge-wrap">${videoCard.liveBadge}</div>` : ''}
                     </div>
                     <div class="live-rcmd-content">
-                        <div class="live-rcmd-title">${videoCard.title}</div>
+                        <div class="live-rcmd-title">${escapeHtml(videoCard.title)}</div>
                         <div class="live-rcmd-meta">
-                            <span>${videoCard.area}</span>
-                            <span>${videoCard.watched}</span>
+                            ${videoCard.area ? `<span class="stat-inline">${ICONS.tag} ${escapeHtml(videoCard.area)}</span>` : ''}
+                            ${videoCard.watched ? `<span class="stat-inline">${ICONS.fire} ${escapeHtml(videoCard.watched)}</span>` : ''}
                         </div>
                     </div>
                 </div>
@@ -186,15 +195,15 @@ function renderMediaHtml(images, videoCard, isOrig) {
             return `
                 <div class="video-card-inline">
                     <div class="cover-container">
-                        <img class="video-card-cover" src="${videoCard.cover}">
+                        <img class="video-card-cover" src="${escapeHtml(videoCard.cover)}">
                         ${duration ? `<span class="duration-badge">${duration}</span>` : ''}
                     </div>
                     <div class="video-card-content">
-                        <div class="video-card-title">${videoCard.title}</div>
+                        <div class="video-card-title">${escapeHtml(videoCard.title)}</div>
                         ${(play || danmaku) ? `
                         <div class="stat-inline-container">
                             ${play ? `<span class="stat-inline">${ICONS.view} ${play}</span>` : ''}
-                            ${danmaku ? `<span class="stat-inline">${ICONS.comment} ${danmaku}</span>` : ''}
+                            ${danmaku ? `<span class="stat-inline">${ICONS.danmaku} ${danmaku}</span>` : ''}
                         </div>
                         ` : ''}
                     </div>
@@ -206,6 +215,7 @@ function renderMediaHtml(images, videoCard, isOrig) {
 }
 
 module.exports = {
+    renderCoverChips,
     renderEmbeddedResourceCard,
     renderMediaHtml
 };

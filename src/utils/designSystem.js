@@ -14,32 +14,16 @@ const DESIGN_SYSTEM = {
     radius: {
         sm: '6px',
         md: '10px',
-        lg: '18px',
-        container: '20px'        // 容器统一使用20px
+        lg: '14px',
+        card: '20px',
+        container: '36px'
     },
     
     // 统一间距
     spacing: {
-        container: '24px',       // 容器padding
-        card: '28px',           // 卡片padding
+        container: '20px',
         section: '28px',        // 章节间距
         item: '16px'            // 项目间距
-    },
-    
-    // Type Badge配置
-    typeBadge: {
-        fontSize: '28px',
-        padding: '16px 28px',
-        gap: '12px',
-        marginBottom: '20px',
-        fontWeight: '700'
-    },
-
-    // 充电专属内容颜色
-    charging: {
-        gold:        '#FFB300',
-        goldBg:      'rgba(255, 179, 0, 0.15)',
-        goldBorder:  'rgba(255, 179, 0, 0.4)',
     }
 };
 
@@ -56,16 +40,12 @@ function generateUnifiedCSS(colorData, viewport, options = {}) {
     const {
         currentType,
         badgeColor,
-        badgeBg,
-        badgeTextColor,
-        badgeShadow,
-        badgeBorder,
         gradientMix,
         gradientAtmosphere = gradientMix,
         gradientContent = '',
         gradientOverlay = ''
     } = colorData;
-    const { minWidth = 400, width = 1200 } = viewport;
+    const { width = 1000 } = viewport;
     const { customFontsCss = '', customFontFamilies = [] } = options;
 
     return `
@@ -77,12 +57,13 @@ function generateUnifiedCSS(colorData, viewport, options = {}) {
             :root {
                 /* 调色板 - 浅色模式 */
                 --color-bg: #F5F7FA;
-                --color-card-bg: rgba(255, 255, 255, 0.75);
-                --color-text: #1A1A1A;
-                --color-subtext: #5A5F66;
-                --color-border: rgba(0, 0, 0, 0.08);
-                --color-soft-bg: #F0F2F5;
-                --color-soft-bg-2: #EDEFF3;
+                --color-card-bg: rgba(255, 255, 255, 0.95);
+                --color-text: #171C26;
+                --color-subtext: #596579;
+                --color-border: rgba(15, 23, 42, 0.08);
+                --color-strip-divider: rgba(15, 23, 42, 0.045);
+                --color-soft-bg: #F4F6FA;
+                --color-soft-bg-2: #ECEFF5;
                 --gradient-mix: ${gradientMix};
                 --gradient-atmosphere: ${gradientAtmosphere};
                 --gradient-content: ${gradientContent || 'none'};
@@ -90,13 +71,15 @@ function generateUnifiedCSS(colorData, viewport, options = {}) {
 
                 /* 强调色 */
                 --color-primary: ${currentType?.color || '#FB7299'};
-                --color-secondary: #00A1D6;
+                --color-secondary: #007FA9;
+                --color-icon: #8592A7;
                 --color-emphasis: #FF6699;
 
                 /* 统一圆角 */
                 --radius-sm: ${DESIGN_SYSTEM.radius.sm};
                 --radius-md: ${DESIGN_SYSTEM.radius.md};
                 --radius-lg: ${DESIGN_SYSTEM.radius.lg};
+                --radius-card: ${DESIGN_SYSTEM.radius.card};
                 --radius-container: ${DESIGN_SYSTEM.radius.container};
 
                 /* 统一阴影 */
@@ -115,7 +98,6 @@ function generateUnifiedCSS(colorData, viewport, options = {}) {
 
                 /* 统一间距 */
                 --spacing-container: ${DESIGN_SYSTEM.spacing.container};
-                --spacing-card: ${DESIGN_SYSTEM.spacing.card};
                 --spacing-section: ${DESIGN_SYSTEM.spacing.section};
                 --spacing-item: ${DESIGN_SYSTEM.spacing.item};
             }
@@ -123,18 +105,21 @@ function generateUnifiedCSS(colorData, viewport, options = {}) {
             /* 深色主题 */
             .theme-dark {
                 --color-bg: rgba(0, 0, 0, 0.85);
-                --color-card-bg: rgba(23, 27, 33, 0.75);
+                --color-card-bg: rgba(24, 29, 38, 0.94);
                 --color-text: #E8EAED;
                 --color-subtext: #A8ADB4;
-                --color-border: rgba(255, 255, 255, 0.08);
-                --color-soft-bg: #12161B;
-                --color-soft-bg-2: #0D1014;
+                --color-border: rgba(255, 255, 255, 0.09);
+                --color-strip-divider: rgba(255, 255, 255, 0.075);
+                --color-soft-bg: #222936;
+                --color-soft-bg-2: #2A3242;
                 --color-primary: ${badgeColor || '#FB7299'};
 
-                --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.60);
-                --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.65);
-                --shadow-lg: 0 10px 32px rgba(0, 0, 0, 0.70);
-                --shadow-card: 0 8px 32px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(0, 0, 0, 0.2);
+                --color-secondary: #60D6FF;
+                --color-icon: #8593A9;
+                --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.12);
+                --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.18);
+                --shadow-lg: 0 10px 32px rgba(0, 0, 0, 0.22);
+                --shadow-card: var(--shadow-md);
             }
 
             body {
@@ -155,7 +140,7 @@ function generateUnifiedCSS(colorData, viewport, options = {}) {
                 background: var(--color-bg);
                 box-sizing: border-box;
                 width: 100%;
-                min-height: 300px;
+                font-variant-numeric: tabular-nums;
                 display: inline-flex;
                 flex-direction: column;
                 align-items: flex-start;
@@ -167,34 +152,16 @@ function generateUnifiedCSS(colorData, viewport, options = {}) {
             .card {
                 position: relative;
                 background: var(--color-card-bg);
-                border-radius: var(--radius-lg);
+                border-radius: var(--radius-card);
                 overflow: hidden;
                 box-shadow: var(--shadow-card);
                 border: 1px solid var(--color-border);
                 transition: background-color .3s ease, box-shadow .3s ease, border-color .3s ease;
                 backdrop-filter: blur(24px) saturate(180%);
                 -webkit-backdrop-filter: blur(24px) saturate(180%);
-                padding: var(--spacing-card);
+                padding: 0;
                 width: 100%;
                 box-sizing: border-box;
-            }
-
-            /* 毛玻璃高光边框效果 */
-            .card::before {
-                content: '';
-                position: absolute;
-                inset: 0;
-                border-radius: var(--radius-lg);
-                padding: 1px;
-                background: linear-gradient(180deg, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0.1) 50%, rgba(255, 255, 255, 0.05) 100%);
-                -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-                -webkit-mask-composite: xor;
-                mask-composite: exclude;
-                pointer-events: none;
-            }
-
-            .theme-dark .card::before {
-                background: linear-gradient(180deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.05) 50%, rgba(255, 255, 255, 0.02) 100%);
             }
 
             /* 统一渐变背景 - 增强版 */
@@ -226,66 +193,85 @@ function generateUnifiedCSS(colorData, viewport, options = {}) {
                 z-index: 1;
             }
 
-            /* 统一 Type Badge 样式 - 与卡片一致的毛玻璃效果 */
-            .type-badge {
+            .type-badge.card-top-strip {
+                width: 100%;
+                box-sizing: border-box;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 16px;
+                padding: 15px 30px;
+                border-bottom: 1px solid var(--color-strip-divider);
+                background: transparent;
+                white-space: nowrap;
+            }
+            .type-badge-left {
                 display: inline-flex;
                 align-items: center;
-                gap: ${DESIGN_SYSTEM.typeBadge.gap};
-                margin-bottom: ${DESIGN_SYSTEM.typeBadge.marginBottom};
-                margin-left: 6px;
-                background: ${badgeBg || 'var(--color-primary)'};
-                color: ${badgeTextColor || '#fff'};
-                padding: ${DESIGN_SYSTEM.typeBadge.padding};
-                border-radius: var(--radius-lg);
-                font-size: ${DESIGN_SYSTEM.typeBadge.fontSize};
-                font-weight: ${DESIGN_SYSTEM.typeBadge.fontWeight};
-                box-shadow: ${badgeShadow || 'var(--shadow-sm)'};
-                border: ${badgeBorder || 'none'};
-                text-shadow: ${colorData?.themeClass === 'theme-dark' ? 'none' : '0 2px 4px rgba(0, 0, 0, 0.2)'};
-                letter-spacing: 1px;
-                line-height: 1;
-                backdrop-filter: blur(24px) saturate(180%);
-                -webkit-backdrop-filter: blur(24px) saturate(180%);
-                position: relative;
+                gap: 8px;
+                min-width: 0;
+                color: var(--color-text);
+                font-size: 19px;
+                font-weight: 600;
             }
-
-            /* 标签高光边框效果 - 与卡片一致 */
-            .type-badge::before {
-                content: '';
-                position: absolute;
-                inset: 0;
-                border-radius: var(--radius-lg);
-                padding: 1px;
-                background: linear-gradient(180deg, rgba(255, 255, 255, 0.4) 0%, rgba(255, 255, 255, 0.15) 50%, rgba(255, 255, 255, 0.05) 100%);
-                -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-                -webkit-mask-composite: xor;
-                mask-composite: exclude;
-                pointer-events: none;
+            .type-badge-platform {
+                display: inline-flex;
+                align-items: center;
+                gap: 7px;
+                flex: none;
+                color: var(--color-subtext);
+                font-size: 17px;
+                font-weight: 500;
+                opacity: 0.88;
             }
-
-            .theme-dark .type-badge::before {
-                background: linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.08) 50%, rgba(255, 255, 255, 0.02) 100%);
-            }
-
-            /* 抖音徽章：品牌底色偏深，图标反白与文字同色（emoji 不受 color 影响，用滤镜转白色剪影）；
-               invert(0.88) 保留一点点灰，避免与纯白文字完全融为一体 */
-            .type-badge--douyin .badge-icon {
-                filter: brightness(0) invert(0.88);
-            }
-
-            /* 充电专属标记 */
-            .charging-mark {
+            .badge-icon, .platform-icon {
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
-                width: 1.2em;
-                height: 1.2em;
-                margin-left: 6px;
-                font-size: 0.95em;
-                line-height: 1;
-                color: rgba(255, 255, 255, 0.96);
-                text-shadow: none;
-                transform: translateY(0);
+                flex: none;
+            }
+            .badge-icon {
+                width: 20px;
+                height: 20px;
+                color: var(--color-subtext);
+            }
+            .platform-icon {
+                width: 19px;
+                height: 19px;
+                color: currentColor;
+            }
+            .badge-icon svg, .platform-icon svg {
+                display: block;
+                width: 100%;
+                height: 100%;
+            }
+            .badge-label, .platform-label {
+                display: inline-flex;
+                align-items: center;
+                line-height: 1.25;
+            }
+            .charging-mark {
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                margin-left: 4px;
+                padding: 3px 10px;
+                border-radius: 999px;
+                font-size: 14px;
+                font-weight: 600;
+                line-height: 1.2;
+                color: #B45309;
+                background: rgba(245, 158, 11, 0.14);
+            }
+            .theme-dark .charging-mark {
+                color: #FBBF24;
+                background: rgba(251, 191, 36, 0.16);
+            }
+            .charging-mark svg {
+                display: block;
+                width: 14px;
+                height: 14px;
+                flex: none;
             }
 
             /* 充电专属动态占位样式 */
@@ -377,7 +363,7 @@ function generateUnifiedCSS(colorData, viewport, options = {}) {
             .charging-blocked-hint p {
                 margin: 0;
                 font-size: calc(var(--font-caption) + 5px);
-                font-weight: 560;
+                font-weight: 500;
                 line-height: 1.55;
                 color: rgba(33, 38, 45, 0.92);
                 text-shadow: 0 1px 2px rgba(255, 255, 255, 0.2);
@@ -385,7 +371,7 @@ function generateUnifiedCSS(colorData, viewport, options = {}) {
 
             .charging-blocked-hint p:first-child {
                 font-size: calc(var(--font-caption) + 7px);
-                font-weight: 650;
+                font-weight: 600;
             }
 
             .theme-dark .charging-blocked-hint p {
@@ -396,11 +382,8 @@ function generateUnifiedCSS(colorData, viewport, options = {}) {
             /* 统一标题样式 */
             .page-title {
                 font-size: var(--font-title);
-                font-weight: 800;
-                background: linear-gradient(135deg, #FB7299, #FF6699);
-                -webkit-background-clip: text;
-                -webkit-text-fill-color: transparent;
-                background-clip: text;
+                font-weight: 700;
+                color: var(--color-text);
                 margin-bottom: 8px;
                 letter-spacing: 1px;
                 text-align: center;
@@ -428,16 +411,6 @@ function generateUnifiedCSS(colorData, viewport, options = {}) {
                 gap: 10px;
             }
 
-            .section-title::before {
-                content: '';
-                display: block;
-                width: 5px;
-                height: 24px;
-                background: linear-gradient(135deg, #00A1D6, #00B5E5);
-                border-radius: 3px;
-                box-shadow: 0 2px 8px rgba(0, 161, 214, 0.3);
-            }
-
             /* 统一标题分隔线 */
             .header-divider {
                 border-bottom: 2px solid var(--color-border);
@@ -449,7 +422,7 @@ function generateUnifiedCSS(colorData, viewport, options = {}) {
             .count-badge {
                 background: var(--color-primary);
                 color: white;
-                font-size: 12px;
+                font-size: 14px;
                 padding: 2px 8px;
                 border-radius: 10px;
                 font-weight: bold;
@@ -469,15 +442,21 @@ function generateUnifiedCSS(colorData, viewport, options = {}) {
 }
 
 // 统一的Type Badge渲染函数
-function renderUnifiedTypeBadge(type, label, icon, isVisible = true) {
-    if (!isVisible) return '';
-    
+function renderUnifiedTypeBadge(type, label, icon, isVisible = true, options = {}) {
+    if (!isVisible) return ''
+    const { layoutAttr = '', platform, chargingIcon } = options
     return `
-        <div class="type-badge">
-            <span>${icon}</span>
-            <span>${label}</span>
-        </div>
-    `;
+        <div class="type-badge card-top-strip"${layoutAttr}>
+            <span class="type-badge-left">
+                <span class="badge-icon">${icon}</span>
+                <span class="badge-label">${label}</span>
+                ${chargingIcon ? `<span class="charging-mark" title="充电专属" aria-label="充电专属">${chargingIcon}<span>充电专属</span></span>` : ''}
+            </span>
+            ${platform ? `<span class="type-badge-platform">
+                <span class="platform-icon">${platform.icon}</span>
+                <span class="platform-label">${platform.label}</span>
+            </span>` : ''}
+        </div>`
 }
 
 // 统一的页面头部渲染函数

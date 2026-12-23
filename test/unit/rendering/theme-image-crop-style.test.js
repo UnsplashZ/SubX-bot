@@ -55,10 +55,22 @@ function testImageTypeBadgeGetsSlightlyLarger() {
     assert.ok(rule.includes('font-size: 21px;'), '图片类型角标字号应再略微增大')
 }
 
+function testExternalNoteThumbsCropFromTopWithBorder() {
+    const css = buildCss()
+    const itemRule = extractRule(css, '.note-thumb-item')
+    const thumbRule = extractRule(css, '.note-thumb')
+    const singleRule = extractRule(css, '.note-image-grid.cols-1 .note-thumb')
+
+    assert.ok(itemRule.includes('border: 1px solid var(--color-border);'), '外部图集缩略图容器应带轻描边避免白底融边')
+    assert.ok(thumbRule.includes('object-position: top;'), '外部图集缩略图应从顶部裁切')
+    assert.ok(singleRule.includes('object-position: top;'), '外部单图预览应从顶部裁切')
+}
+
 function run() {
     testGridImagesCropFromTop()
     testUserDynamicImagesCropFromTop()
     testImageTypeBadgeGetsSlightlyLarger()
+    testExternalNoteThumbsCropFromTopWithBorder()
     console.log('PASS theme-image-crop-style')
 }
 

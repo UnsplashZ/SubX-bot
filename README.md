@@ -18,7 +18,7 @@
 
 *   🚀 **全类型解析**：精准识别并解析以下内容
     *   视频 (BV/av)、番剧/影视 (ss/ep/md)、直播间 (live)
-    *   专栏文章 (cv) - 统一渲染为紧凑预览卡，支持封面、标题、三行摘要、作者装扮与统计信息
+    *   专栏文章 (cv) - 统一渲染为紧凑预览卡，支持封面、标题、摘要预览、作者装扮与统计信息
     *   动态 (t.bilibili.com) - 支持长文、多图、转发动态，完美还原装扮卡片与粉丝编号
     *   用户主页 (space) - 展示用户数据，自动抓取并展示最新一条动态
     *   Opus 图文 (opus) - 自动区分普通动态与“文章型 opus”，文章型 opus 按专栏语义解析并渲染
@@ -32,9 +32,9 @@
     *   支持全局与分群开关：`/设置 功能 抖音|小红书 <开|关>`，或直接在 WebUI 管理
 
 *   🎨 **高颜值预览**
-    *   生成精美长截图卡片，支持浅色 / 深色 / 定时深色模式，毛玻璃视觉风格
-    *   智能配色：自动提取装扮卡片重点色，动态调整氛围背景
-    *   专栏与动态卡片还原头像框、认证、装扮与粉丝编号等细节
+    *   统一卡片顶部极简眉条与来源平台标识（B站 / 抖音 / 小红书），全卡片采用统一线性图标
+    *   支持浅色 / 深色 / 定时深色模式，优化明度层次并采用番剧 / 影视左右分栏排版
+    *   智能配色：自动提取装扮卡片重点色，动态调整氛围背景；还原头像框、认证、装扮与粉丝编号等细节
 
 *   ⬇️ **视频下载**
     *   解析到 B 站视频链接后可异步自动下载并发送 MP4（不阻塞预览卡片）
@@ -82,6 +82,11 @@
     <td align="center"><img src="docs/images/番剧-浅色模式.png" height="300" /><br /><b>番剧信息</b></td>
     <td align="center"><img src="docs/images/电影-浅色模式.png" height="300" /><br /><b>电影信息</b></td>
   </tr>
+  <tr>
+    <td align="center"><img src="docs/images/抖音视频-浅色模式.png" height="300" /><br /><b>抖音视频</b></td>
+    <td align="center"><img src="docs/images/小红书笔记-浅色模式.png" height="300" /><br /><b>小红书笔记</b></td>
+    <td align="center"><img src="docs/images/小红书视频-浅色模式.png" height="300" /><br /><b>小红书视频</b></td>
+  </tr>
 </table>
 </details>
 
@@ -100,7 +105,6 @@
     <td align="center"><img src="docs/images/用户卡片-深色模式.png" height="300" /><br /><b>用户主页</b></td>
     <td align="center"><img src="docs/images/直播-深色模式.png" height="300" /><br /><b>直播间</b></td>
     <td align="center"><img src="docs/images/动态-深色模式.png" height="300" /><br /><b>常规动态</b></td>
-    
   </tr>
   <tr>
     <td align="center"><img src="docs/images/视频动态-深色模式.png" height="300" /><br /><b>视频动态</b></td>
@@ -111,7 +115,11 @@
     <td align="center"><img src="docs/images/Opus专栏-深色模式.png" height="300" /><br /><b>Opus专栏</b></td>
     <td align="center"><img src="docs/images/番剧-深色模式.png" height="300" /><br /><b>番剧信息</b></td>
     <td align="center"><img src="docs/images/电影-深色模式.png" height="300" /><br /><b>电影信息</b></td>
-    
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/抖音视频-深色模式.png" height="300" /><br /><b>抖音视频</b></td>
+    <td align="center"><img src="docs/images/小红书笔记-深色模式.png" height="300" /><br /><b>小红书笔记</b></td>
+    <td align="center"><img src="docs/images/小红书视频-深色模式.png" height="300" /><br /><b>小红书视频</b></td>
   </tr>
 </table>
 </details>
@@ -235,7 +243,7 @@ Root 可使用私聊能力，但私聊仅支持链接解析/下载；`/设置`�
 | `/设置 关注同步` | `<添加\|删除> <分组>` | 管理同步的 B 站关注分组 | **当前群** |
 | `/设置 推送AT全体` | `<开\|关>` | `@全体` 总开关；细粒度规则（来源/分类/UID）请在 WebUI 群组管理中配置（需要为Bot QQ管理员权限） | **当前群** |
 | `/设置 黑名单` | `<添加\|移除\|列表> [QQ]` | 管理黑名单。Root 操作全局黑名单，群管理员操作本群黑名单 | **当前群** / 全局 |
-| `/设置 标签` | `<类型> <开\|关>` | 开关左上角类型标签 (视频/番剧/动态等) | **当前群** |
+| `/设置 标签` | `<类型> <开\|关>` | 开关卡片顶部类型眉条 (视频/番剧/动态等) | **当前群** |
 | `/设置 冷却` | `<秒数>` | 设置相同链接解析冷却时间 | **当前群** |
 | `/设置 显示UID` | `<开\|关>` | 开关卡片中 UID 的显示 | **当前群** |
 | `/设置 深色模式` | `<开\|关\|定时> [时间]` | 配置深色模式。定时格式如 `21:00-07:00` | **当前群** |

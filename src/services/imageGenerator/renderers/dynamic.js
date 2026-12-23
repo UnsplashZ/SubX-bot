@@ -217,7 +217,7 @@ function renderOrigArticleContent(oitem, omodules, emojiContext = null) {
         <div class="orig-card orig-card--article">
             <div class="orig-header">
                 <div class="avatar-wrapper avatar-wrapper--orig">
-                    <img class="orig-author-avatar" src="${escapeHtml(o_face)}">
+                    <img class="orig-author-avatar" src="${escapeHtml(o_face)}" onerror="this.onerror=null;this.src='https://i0.hdslb.com/bfs/face/member/noface.jpg'">
                     ${o_verifyBadge}
                 </div>
                 <div class="orig-author-meta">
@@ -287,7 +287,7 @@ function renderOrigContent(origItemRaw, emojiContext = null) {
         <div class="orig-card">
             <div class="orig-header">
                 <div class="avatar-wrapper avatar-wrapper--orig">
-                    <img class="orig-author-avatar" src="${escapeHtml(o_face)}">
+                    <img class="orig-author-avatar" src="${escapeHtml(o_face)}" onerror="this.onerror=null;this.src='https://i0.hdslb.com/bfs/face/member/noface.jpg'">
                     ${o_verifyBadge}
                 </div>
                 <div class="orig-author-meta">
@@ -296,7 +296,7 @@ function renderOrigContent(origItemRaw, emojiContext = null) {
                 </div>
             </div>
             <div class="orig-content">
-                ${o_title ? `<div class="orig-title">${o_title}</div>` : ''}
+                ${o_title ? `<div class="orig-title">${escapeHtml(o_title)}</div>` : ''}
                 ${o_text ? `<div class="orig-text">${o_text}</div>` : ''}
                 ${o_voteHtml}
                 ${o_mediaHtml}
@@ -379,7 +379,7 @@ function renderDynamicContent(data, emojiContext = null) {
             <div class="header" data-layout-key="header">
                 <div class="header-left">
                     <div class="avatar-wrapper avatar-wrapper--dynamic avatar-wrapper--no-frame" data-layout-key="avatar">
-                        <img class="avatar no-frame" src="${escapeHtml(authorFace)}" onerror="this.src='https://i0.hdslb.com/bfs/face/member/noface.jpg'">
+                        <img class="avatar no-frame" src="${escapeHtml(authorFace)}" onerror="this.onerror=null;this.src='https://i0.hdslb.com/bfs/face/member/noface.jpg'">
                         ${verifyBadgeNoFrame}
                     </div>
                     <div class="user-info">
@@ -444,16 +444,16 @@ function renderDynamicContent(data, emojiContext = null) {
     } else if (liveRcmdInfo) {
          const isLive = liveRcmdInfo.live_status === 1;
          const liveBadge = isLive
-            ? `<span class="live-badge-status live-on">LIVE</span>`
-            : `<span class="live-badge-status live-off">OFFLINE</span>`;
+            ? `<span class="live-badge-status live-on">直播中</span>`
+            : `<span class="live-badge-status live-off">未开播</span>`;
 
          videoCard = {
             cover: liveRcmdInfo.cover,
             title: liveRcmdInfo.title,
             isLiveRcmd: true,
             liveBadge: liveBadge,
-            area: `${liveRcmdInfo.parent_area_name} · ${liveRcmdInfo.area_name}`,
-            watched: liveRcmdInfo.watched_show?.text_large || ''
+            area: [liveRcmdInfo.parent_area_name, liveRcmdInfo.area_name].filter(Boolean).join(' · '),
+            watched: isLive ? liveRcmdInfo.watched_show?.text_large : ''
          };
     }
 
@@ -474,34 +474,34 @@ function renderDynamicContent(data, emojiContext = null) {
             <div class="header" data-layout-key="header">
                 <div class="header-left">
                     <div class="${avatarWrapperClass}" data-layout-key="avatar">
-                        <img class="avatar ${pendantUrl ? 'no-border' : 'no-frame'}" src="${escapeHtml(authorFace)}" onerror="this.src='https://i0.hdslb.com/bfs/face/member/noface.jpg'">
-                        ${pendantUrl ? `<img class="avatar-frame" src="${escapeHtml(pendantUrl)}" />` : ''}
+                        <img class="avatar ${pendantUrl ? 'no-border' : 'no-frame'}" src="${escapeHtml(authorFace)}" onerror="this.onerror=null;this.src='https://i0.hdslb.com/bfs/face/member/noface.jpg'">
+                        ${pendantUrl ? `<img class="avatar-frame" src="${escapeHtml(pendantUrl)}" onerror="this.style.display='none'" />` : ''}
                         ${verifyBadgeMain}
                     </div>
                     <div class="user-info">
-                        <span class="user-name" data-layout-key="authorName">${escapedAuthorName} ${authorLevel ? `<span class="user-level lv${authorLevel}">Lv${authorLevel}</span>` : ''}</span>
+                        <span class="user-name" data-layout-key="authorName"><span class="author-label">${escapedAuthorName}</span>${authorLevel ? `<span class="user-level lv${authorLevel}">Lv${authorLevel}</span>` : ''}</span>
                         <span class="pub-time" data-layout-key="pubTime">${escapeHtml(String(pubTime))}</span>
                     </div>
                 </div>
                 <div class="header-right">
                     ${cardUrl ? `
                         <div class="decoration-card-wrapper" data-layout-key="decorationCard">
-                            <img class="decoration-card" src="${escapeHtml(cardUrl)}" />
+                            <img class="decoration-card" src="${escapeHtml(cardUrl)}" onerror="this.style.display='none'" />
                             ${serial ? `<span class="serial-badge" style="--serial-color: ${fanColor};">No.${serial}</span>` : ''}
                         </div>
                     ` : ''}
                 </div>
             </div>
-            ${title ? `<div class="title" data-layout-key="title">${title}</div>` : ''}
+            ${title ? `<div class="title" data-layout-key="title">${escapeHtml(title)}</div>` : ''}
             <div class="text-content" data-layout-key="text">${text}</div>
             ${origHtml}
             ${mediaHtml}
             ${embeddedResourceHtml}
             ${supplementalHtml}
             <div class="action-bar" data-layout-key="stats">
-                 <div class="action-item">${ICONS.share} ${formatNumber(module_stat.forward?.count)}</div>
-                 <div class="action-item">${ICONS.comment} ${formatNumber(module_stat.comment?.count)}</div>
-                 <div class="action-item">${ICONS.like} ${formatNumber(module_stat.like?.count)}</div>
+                <div class="action-item">${ICONS.share} ${formatNumber(module_stat.forward?.count)}</div>
+                <div class="action-item">${ICONS.comment} ${formatNumber(module_stat.comment?.count)}</div>
+                <div class="action-item">${ICONS.like} ${formatNumber(module_stat.like?.count)}</div>
             </div>
         </div>
     `;

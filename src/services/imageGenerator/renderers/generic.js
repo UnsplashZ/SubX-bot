@@ -25,7 +25,7 @@ function renderGenericContent(data, emojiContext = null) {
                 <div class="header">
                     <div class="header-left">
                         <div class="avatar-wrapper">
-                            <img class="avatar no-frame" src="${ownerFace}" onerror="this.src='https://i0.hdslb.com/bfs/face/member/noface.jpg'">
+                            <img class="avatar no-frame" src="${escapeHtml(ownerFace)}" onerror="this.onerror=null;this.src='https://i0.hdslb.com/bfs/face/member/noface.jpg'">
                         </div>
                         <div class="user-info">
                             <span class="user-name">${escapeHtml(ownerName)}</span>

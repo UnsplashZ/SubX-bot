@@ -1,16 +1,41 @@
-/**
- * 统一的 SVG 图标集合
- * Material Design 风格
- */
-const ICONS = {
-    view: '<svg viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>',
-    like: '<svg viewBox="0 0 24 24"><path d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-1.91l-.01-.01L23 10z"/></svg>',
-    comment: '<svg viewBox="0 0 24 24"><path d="M21.99 4c0-1.1-.89-2-1.99-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h14l4 4-.01-18zM18 14H6v-2h12v2zm0-3H6V9h12v2zm0-3H6V6h12v2z"/></svg>',
-    fire: '<svg viewBox="0 0 24 24"><path d="M13.5.67s.74 2.65.74 4.8c0 2.06-1.35 3.73-3.41 3.73-2.07 0-3.63-1.67-3.63-3.73l.03-.36C5.21 7.51 4 10.62 4 14c0 4.42 3.58 8 8 8s8-3.58 8-8C20 8.61 17.41 3.8 13.5.67zM11.71 19c-1.78 0-3.22-1.4-3.22-3.14 0-1.62 1.05-2.76 2.81-3.12 1.77-.36 3.6-1.21 4.62-2.58.39 1.29.59 2.65.59 4.04 0 2.65-2.15 4.8-4.8 4.8z"/></svg>',
-    star: '<svg viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>',
-    heart: '<svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>',
-    share: '<svg viewBox="0 0 24 24"><path d="M18 16.1c-.8 0-1.4.3-1.9.8l-7.1-4.2c.1-.2.1-.5.1-.7s0-.5-.1-.7L16.1 7.1c.5.5 1.1.8 1.9.8 1.7 0 3-1.3 3-3s-1.3-3-3-3-3 1.3-3 3c0 .2 0 .5.1.7L8 9.8C7.5 9.3 6.8 9 6 9c-1.7 0-3 1.3-3 3s1.3 3 3 3c.8 0 1.5-.3 1.9-.8l7.1 4.2c-.1.2-.1.4-.1.6 0 1.6 1.3 2.9 2.9 2.9s2.9-1.3 2.9-2.9-1.3-2.9-2.9-2.9z"/></svg>',
-    globe: '<svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.94-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>'
-};
+function icon(shapes) {
+    return `<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes}</svg>`
+}
 
-module.exports = ICONS;
+const play = icon('<circle cx="12" cy="12" r="9.5"/><path d="M10 8.5v7l5.5-3.5z" fill="currentColor" stroke="none"/>')
+const star = 'M12 2.5l3 6 6.6 1-4.8 4.6 1.1 6.6-5.9-3.1-5.9 3.1 1.1-6.6-4.8-4.6 6.6-1z'
+
+module.exports = {
+    view: play,
+    play,
+    danmaku: icon('<rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M6 10h4m4 0h4M6 14h2m4 0h6"/>'),
+    like: icon('<path d="M7 10l4-7a2 2 0 0 1 3 2l-.7 4H19a2 2 0 0 1 2 2.4l-1.6 7.5A2.5 2.5 0 0 1 17 21H7zm0 0H3v11h4"/>'),
+    coin: icon('<circle cx="12" cy="12" r="9.5"/><path d="M9 7.5l3 3 3-3M9 11h6m-6 3h6m-3-3v6"/>'),
+    favorite: icon(`<path d="${star}"/>`),
+    starFill: icon(`<path d="${star}" fill="currentColor"/>`),
+    comment: icon('<path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H8l-5 4V6a2 2 0 0 1 2-2z"/>'),
+    share: icon('<path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M12 15V3m-4 4 4-4 4 4"/>'),
+    heart: icon('<path d="M12 21C10 19 2 14 2 8.5A5.5 5.5 0 0 1 12 5a5.5 5.5 0 0 1 10 3.5C22 14 14 19 12 21Z"/>'),
+    fire: icon('<path d="M12 22a8 8 0 0 1-8-8c0-3 1-5 3-7 0 2 1 3 2 4 3-3 3-6 2-9 5 2 9 7 9 12a8 8 0 0 1-8 8z"/>'),
+    tag: icon('<path d="M3 3h9l9 9-9 9-9-9z"/><circle cx="8" cy="8" r="1"/>'),
+    video: icon('<rect x="2" y="6" width="14" height="12" rx="3"/><path d="M16 10l6-3v10l-6-3"/>'),
+    dynamic: icon('<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h7M7 16h4"/>'),
+    article: icon('<path d="M5 3h14v18H5zM9 8h6m-6 4h6m-6 4h4"/>'),
+    live: icon('<circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4m8.4 0a6 6 0 0 0 0-8.4M5 5a10 10 0 0 0 0 14m14 0a10 10 0 0 0 0-14"/>'),
+    bangumi: icon('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4m10 0h4M3 15h4m10 0h4M7 12h10"/>'),
+    movie: icon('<path d="M3 11h18v10H3zm0 0L2 7l18-4 1 4zM8 6l3 3m3-4 3 3"/>'),
+    user: icon('<circle cx="12" cy="8" r="4.5"/><path d="M4 21a8 6 0 0 1 16 0"/>'),
+    biliTv: icon('<rect x="2.5" y="6.5" width="19" height="14" rx="3.5"/><path d="M7 3l3.5 3.5M17 3l-3.5 3.5M8 12v3m8-3v3"/>'),
+    douyin: icon('<path d="M12 3h3.5a5.5 5.5 0 0 0 5.5 5.5V12a9 9 0 0 1-5.5-1.9V15a6 6 0 1 1-7-5.9v3.6A2.5 2.5 0 1 0 12 15z"/>'),
+    xiaohongshu: icon('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8.5 3.5v17M12.5 9h4m-4 4h3"/>'),
+    livePhoto: icon('<circle cx="12" cy="12" r="10" stroke-dasharray=".45 3.04"/><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="3"/>'),
+    charging: icon('<path d="M14 2 4 14h7l-1 8 10-12h-7z" fill="currentColor"/>'),
+    collection: icon('<path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/>'),
+    audio: icon('<path d="M10 17.5V5.5l11-2v12"/><ellipse cx="6.5" cy="17.5" rx="3.5" ry="3"/><ellipse cx="17.5" cy="15.5" rx="3.5" ry="3"/>'),
+    topic: icon('<path d="M10 3 6 21m12-18-4 18M4 8h17M3 16h17"/>'),
+    book: icon('<path d="M12 6C9 4 6 4 2 4v15c4 0 7 0 10 2 3-2 6-2 10-2V4c-4 0-7 0-10 2v15"/>'),
+    note: icon('<path d="M20 13v8H3V4h8M9 15l1-4 9-9 3 3-9 9z"/>'),
+    course: icon('<path d="M2 9l10-5 10 5-10 5zM6 11v6q6 5 12 0v-6m4-2v7"/>'),
+    link: icon('<path d="M9 15l6-6m-5 0 5-5a4 4 0 0 1 6 6l-5 5m-2 0-5 5a4 4 0 0 1-6-6l5-5"/>'),
+    miniapp: icon('<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/><circle cx="17.5" cy="6.5" r="3.5"/>')
+}

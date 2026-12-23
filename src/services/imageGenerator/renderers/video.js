@@ -1,4 +1,5 @@
-const { escapeHtml, formatDuration, formatPubTime, formatNumber } = require('../core/formatters');
+const { escapeHtml, formatPubTime, formatNumber } = require('../core/formatters');
+const { renderCoverChips } = require('./components/media')
 const ICONS = require('./icons');
 const { parseRichText } = require('./components/richtext');
 const { resolvePlainTextContent } = require('./components/contentNodes');
@@ -17,33 +18,41 @@ function renderVideoContent(data, emojiContext = null) {
     const ownerName = owner.name || 'Unknown';
     const verifyType = Number(owner.official_verify?.type);
     const verifyBadgeHtml = renderVerifyBadge(verifyType, 'author-verify-badge--video');
-    const durationStr = info.duration ? ` • 时长: ${formatDuration(info.duration)}` : '';
+    const stat = info.stat || {}
+    const stats = [
+        [ICONS.view, (info.view?.count ?? stat.view) || 0],
+        [ICONS.danmaku, stat.danmaku],
+        [ICONS.like, (info.like ?? stat.like) || 0],
+        [ICONS.coin, stat.coin],
+        [ICONS.favorite, stat.favorite],
+        [ICONS.comment, (info.reply ?? stat.reply) || 0]
+    ].filter(([, value]) => value != null && value !== '')
     const resolvedTitle = resolvePlainTextContent(info.title)
     const resolvedDesc = resolvePlainTextContent(info.desc)
     return `
         <div class="cover-container" data-layout-key="cover">
-            <img class="cover video" src="${info.pic}" />
+            <img class="cover video" src="${escapeHtml(info.pic)}" />
+            <div class="cover-scrim"></div>
+            ${renderCoverChips(info.duration, info.videos)}
         </div>
         <div class="content" data-layout-key="content">
             <div class="header" data-layout-key="header">
                 <div class="header-left">
                     <div class="avatar-wrapper" data-layout-key="avatar">
-                        <img class="avatar no-frame" src="${ownerFace}" onerror="this.src='https://i0.hdslb.com/bfs/face/member/noface.jpg'">
+                        <img class="avatar no-frame" src="${escapeHtml(ownerFace)}" onerror="this.onerror=null;this.src='https://i0.hdslb.com/bfs/face/member/noface.jpg'">
                         ${verifyBadgeHtml}
                     </div>
                     <div class="user-info">
                         <span class="user-name" data-layout-key="authorName">${escapeHtml(ownerName)}</span>
-                        <span class="pub-time" data-layout-key="pubTime">${formatPubTime(info.pubdate)}${durationStr}</span>
+                        <span class="pub-time" data-layout-key="pubTime">${formatPubTime(info.pubdate)}</span>
                     </div>
                 </div>
             </div>
             <div class="title" data-layout-key="title">${parseRichText(resolvedTitle.richTextNodes, resolvedTitle.text, emojiContext)}</div>
             <div class="stats video-stats" data-layout-key="stats">
-                <span class="stat-item">${ICONS.view} ${formatNumber(info.view?.count || info.stat?.view)}</span>
-                <span class="stat-item">${ICONS.like} ${formatNumber(info.like || info.stat?.like)}</span>
-                <span class="stat-item">${ICONS.comment} ${formatNumber(info.reply || info.stat?.reply)}</span>
+                ${stats.map(([icon, value]) => `<span class="stat-item">${icon} ${escapeHtml(formatNumber(value))}</span>`).join('')}
             </div>
-            ${resolvedDesc.text ? `<div class="text-content" data-layout-key="text">${parseRichText(resolvedDesc.richTextNodes, resolvedDesc.text, emojiContext)}</div>` : ''}
+            ${resolvedDesc.text ? `<div class="text-content video-desc" data-layout-key="text">${parseRichText(resolvedDesc.richTextNodes, resolvedDesc.text, emojiContext)}</div>` : ''}
         </div>
     `;
 }

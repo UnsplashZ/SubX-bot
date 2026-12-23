@@ -66,7 +66,7 @@ function renderUserContent(data, show_id, emojiContext = null) {
 
         let mediaHtml = '';
         if (dynImages.length > 0) {
-             mediaHtml = `<div class="user-dynamic-images" data-layout-key="dynamicMedia">
+             mediaHtml = `<div class="user-dynamic-images" style="--image-columns: ${Math.min(dynImages.length, 3)}" data-layout-key="dynamicMedia">
                 ${dynImages.slice(0, 3).map(src => `<img src="${escapeHtml(src)}" class="user-dynamic-image">`).join('')}
              </div>`;
         } else if (dynVideo) {
@@ -97,18 +97,18 @@ function renderUserContent(data, show_id, emojiContext = null) {
     }
 
     return `
-        <div class="content" data-layout-key="content">
+        <div class="content profile-content" data-layout-key="content">
             <div class="header user-header" data-layout-key="header">
                 <div class="${userAvatarWrapperClass}" data-layout-key="avatar">
-                    <img class="avatar avatar--user ${pendantImage ? '' : 'no-frame'}" src="${escapeHtml(face)}">
-                    ${pendantImage ? `<img class="avatar-frame avatar-frame--user" src="${escapeHtml(pendantImage)}">` : ''}
+                    <img class="avatar avatar--user ${pendantImage ? '' : 'no-frame'}" src="${escapeHtml(face)}" onerror="this.onerror=null;this.src='https://i0.hdslb.com/bfs/face/member/noface.jpg'">
+                    ${pendantImage ? `<img class="avatar-frame avatar-frame--user" src="${escapeHtml(pendantImage)}" onerror="this.style.display='none'">` : ''}
                     ${verifyBadgeHtml}
                 </div>
                 <div class="user-info user-info--profile">
                     <div class="user-name user-name--profile" data-layout-key="authorName">
-                        ${escapeHtml(name)}
+                        <span class="author-label">${escapeHtml(name)}</span>
                         <span class="user-level lv${level}">Lv${level}</span>
-                        ${vipLabel ? `<span class="user-vip-label">${vipLabel}</span>` : ''}
+                        ${vipLabel ? `<span class="user-vip-label">${escapeHtml(vipLabel)}</span>` : ''}
                     </div>
                     ${show_id ? `<div class="user-id-text" data-layout-key="uid">UID: ${info.uid}</div>` : ''}
                     ${medalName ? `
@@ -118,7 +118,7 @@ function renderUserContent(data, show_id, emojiContext = null) {
                             <span class="user-medal-level">${medalLevel}</span>
                         </div>
                     </div>` : ''}
-                    ${sign ? `<div class="text-content user-sign" data-layout-key="signature">"${escapeHtml(sign)}"</div>` : ''}
+                    ${sign ? `<div class="text-content user-sign" data-layout-key="signature">${escapeHtml(sign)}</div>` : ''}
                 </div>
             </div>
 

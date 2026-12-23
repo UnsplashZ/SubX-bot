@@ -1,86 +1,80 @@
-const { escapeHtml, formatNumber } = require('../core/formatters');
-const ICONS = require('./icons');
-const { parseRichText } = require('./components/richtext');
-const { resolvePlainTextContent } = require('./components/contentNodes');
+const { escapeHtml, formatNumber } = require('../core/formatters')
+const ICONS = require('./icons')
+const { parseRichText } = require('./components/richtext')
+const { resolvePlainTextContent } = require('./components/contentNodes')
 
-/**
- * 渲染番剧内容
- * @param {Object} data - 番剧数据
- * @param {Object|null} emojiContext - 当前卡片表情渲染上下文
- * @returns {String} HTML 字符串
- */
-function renderBangumiContent(data, emojiContext = null) {
-    const info = data.data;
-    const releaseDate = info.publish?.release_date_show || '未知';
-    const isFinish = info.publish?.is_finish === 1;
-    const seasonType = info.season_type;
-    const typeDesc = info.type_desc || '';
-    const stylesArr = info.styles || [];
-    const isMovieOrDoc = (seasonType === 2 || seasonType === 3)
-        || stylesArr.includes('电影') || stylesArr.includes('纪录片')
-        || /电影|纪录/.test(typeDesc);
-    const resolvedTitle = resolvePlainTextContent(info.title)
-    const resolvedDesc = resolvePlainTextContent(info.desc)
-
-    let statusText = '';
-    const styles = info.styles || [];
-    const areas = info.areas || [];
-    const areaStr = areas.length > 0 ? areas.map(a => a.name).join('/') : '';
-    const stylesStr = styles.length > 0 ? styles.join('/') : '';
-    const metaSuffix = `${areaStr}${stylesStr ? (areaStr ? ' ' + stylesStr : stylesStr) : ''}`.trim();
-
-    if (isFinish) {
-        const epDesc = (info.new_ep?.desc || '').replace(/,\s*/g, ' ');
-        statusText = isMovieOrDoc
-            ? `${releaseDate}开播`
-            : `${releaseDate}开播 ${epDesc}`;
-    } else {
-        const pubTime = info.publish?.pub_time || '';
-        let updateSchedule = '';
-        if (pubTime) {
-            const dateStr = pubTime.replace(' ', 'T');
-            const date = new Date(dateStr);
-            if (!isNaN(date.getTime())) {
-                const days = ['日', '一', '二', '三', '四', '五', '六'];
-                const weekday = days[date.getDay()];
-                const time = pubTime.split(' ')[1].substring(0, 5);
-                updateSchedule = `每周${weekday} ${time}更新`;
+function renderStatus(info) {
+    const publish = info.publish || {}
+    const finished = publish.is_finish === 1
+    const styles = (info.styles || []).map(style => style.name || style)
+    const areas = (info.areas || []).map(area => area.name || area).join('/')
+    const isMovie = info.season_type === 2 || styles.includes('电影') || /电影/.test(info.type_desc)
+    const standalone = [2, 3].includes(info.season_type) || /电影|纪录/.test(info.type_desc) ||
+        styles.includes('电影') || styles.includes('纪录片')
+    const metadata = []
+    const tags = []
+    if (publish.release_date_show) metadata.push(`${publish.release_date_show}${isMovie ? '上映' : '开播'}`)
+    if (!standalone) {
+        if (finished) {
+            const epDesc = info.new_ep?.desc
+                ?.replace(/^已完结[\s,，·]*/u, '')
+                .replace(/[,，]\s*/g, ' · ')
+                .trim()
+            metadata.push(epDesc)
+        } else {
+            const episode = info.new_ep?.title || info.new_ep?.index_show
+            const episodeNumber = parseInt(episode, 10)
+            metadata.push(Number.isFinite(episodeNumber) ? `更新至第${episodeNumber}集` : episode)
+            const time = publish.pub_time?.match(/[ T](\d\d:\d\d)/)
+            if (time) {
+                const day = new Date(publish.pub_time.replace(' ', 'T')).getDay()
+                if (Number.isFinite(day)) metadata.push(`每周${'日一二三四五六'[day]} ${time[1]}更新`)
             }
         }
-        let epUpdateText = '';
-        if (!isMovieOrDoc) {
-            const epTitle = info.new_ep?.title || info.new_ep?.index_show || '';
-            if (epTitle) {
-                const epNumber = parseInt(epTitle, 10);
-                if (!isNaN(epNumber)) {
-                    epUpdateText = `更新至第${epNumber}集`;
-                }
-            }
+        if (publish.is_finish != null) {
+            tags.push(`<span class="season-state">${finished ? '已完结' : '连载中'}</span>`)
         }
-        statusText = isMovieOrDoc
-            ? `${releaseDate}开播`
-            : `${releaseDate}开播 连载中${epUpdateText ? ' ' + epUpdateText : ''}${updateSchedule ? ' ' + updateSchedule : ''}`;
     }
-
-    return `
-        <div class="cover-container" data-layout-key="cover">
-            <img class="cover bangumi" src="${info.cover}" />
-        </div>
-        <div class="content" data-layout-key="content">
-            <div class="title" data-layout-key="title">${parseRichText(resolvedTitle.richTextNodes, resolvedTitle.text, emojiContext)}</div>
-            <div class="status-line" data-layout-key="statusLine">
-                <span class="status-prefix">${statusText}</span>
-                ${metaSuffix ? `<span class="status-meta">${metaSuffix}</span>` : ''}
-            </div>
-            <div class="stats" data-layout-key="stats">
-                <span class="stat-item">${ICONS.view} ${formatNumber(info.stat?.views)}</span>
-                <span class="stat-item">${ICONS.heart} ${formatNumber(info.stat?.follow)}</span>
-                <span class="stat-item">${ICONS.comment} ${formatNumber(info.stat?.danmakus)}</span>
-                <span class="stat-item">${ICONS.star} ${info.rating?.score || 'N/A'}分</span>
-            </div>
-            <div class="text-content" data-layout-key="text">${parseRichText(resolvedDesc.richTextNodes, resolvedDesc.text, emojiContext)}</div>
-        </div>
-    `;
+    metadata.push(areas)
+    tags.push(...styles.map(style => `<span>${escapeHtml(style)}</span>`))
+    return `<div class="status-line" data-layout-key="statusLine">
+        <div class="season-meta">${escapeHtml(metadata.filter(Boolean).join(' · '))}</div>
+        <div class="season-tags">${tags.join('')}</div>
+    </div>`
 }
 
-module.exports = { renderBangumiContent };
+function renderBangumiContent(data, emojiContext = null) {
+    const info = data.data
+    const title = resolvePlainTextContent(info.title)
+    const desc = resolvePlainTextContent(info.desc)
+    const score = Number(info.rating?.score)
+    const rating = Number.isFinite(score) && score > 0
+        ? `<span class="season-rating">${ICONS.starFill} ${score}<small>分</small></span>`
+        : ''
+    const followLabel = [2, 3, 5, 7].includes(info.season_type) ? '追剧人数' : '追番人数'
+    const stats = [
+        ['总播放', info.stat?.views],
+        [followLabel, info.stat?.follow],
+        ['总弹幕', info.stat?.danmakus]
+    ]
+    return `
+        <div class="season-layout">
+            <div class="cover-container season-poster" data-layout-key="cover">
+                <img class="cover bangumi" src="${escapeHtml(info.cover)}" />
+            </div>
+            <div class="content season-info" data-layout-key="content">
+                <div class="season-heading">
+                    <div class="title" data-layout-key="title">${parseRichText(title.richTextNodes, title.text, emojiContext)}</div>
+                    ${rating}
+                </div>
+                ${renderStatus(info)}
+                <div class="stats season-stats" data-layout-key="stats">
+                    ${stats.map(([label, value]) => `<div><strong>${escapeHtml(formatNumber(value))}</strong>${label}</div>`).join('')}
+                </div>
+                <div class="bangumi-desc" data-layout-key="text">${parseRichText(desc.richTextNodes, desc.text, emojiContext)}</div>
+            </div>
+        </div>
+    `
+}
+
+module.exports = { renderBangumiContent }
