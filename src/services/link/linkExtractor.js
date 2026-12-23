@@ -2,20 +2,37 @@
 
 const logger = require('../../utils/logger')
 const runtimeMetricsService = require('../runtimeMetricsService')
-const { buildTokenInfo, parseStructuredToken } = require('./structuredLinkParser')
-const { parseRegexToken } = require('./regexLinkParser')
+const {
+    buildTokenInfo,
+    extractUrlSpans,
+    parseStructuredToken,
+    KNOWN_DOMAINS
+} = require('./structuredLinkParser')
+const { parseBareCodes, hasStandaloneBareCode } = require('./regexLinkParser')
 
 const MAX_MESSAGE_LENGTH = 10000
 
 function normalizeMarkdownLinks(message) {
-    // Markdown 标签可能包含空格，先替换成真实目标 URL，再交给 token 解析器。
+    // Markdown 标签可能包含空格，先替换成真实目标 URL 并与相邻文本留出边界，再交给结构化解析器。
     return message.replace(/\[[^\]]*\]\(\s*(<[^>]+>|https?:\/\/[^\s)]+)\s*\)/gi, (_match, target) =>
-        target.replace(/^<|>$/g, '')
+        ` ${target.replace(/^<|>$/g, '')} `
     )
 }
 
 function getScope(traceContext = null) {
     return traceContext?.scope || ''
+}
+
+function isKnownPlatformUrl(tokenInfo) {
+    if (!tokenInfo?.isUrl) {
+        return false
+    }
+    try {
+        const host = new URL(tokenInfo.urlCandidate).hostname.replace(/\.$/, '').toLowerCase()
+        return KNOWN_DOMAINS.some((domain) => host === domain || host.endsWith(`.${domain}`))
+    } catch (_error) {
+        return false
+    }
 }
 
 function appendUniqueLink(links, link) {
@@ -54,21 +71,25 @@ function extractLinksFromMessage(rawMessage, groupId, traceContext = null, optio
         return []
     }
 
-    const checkLength = Math.min(rawMessage.length, MAX_MESSAGE_LENGTH)
-    const checkStr = rawMessage.substring(0, checkLength)
-    const hasBilibiliDomain = checkStr.includes('bilibili.com')
-        || checkStr.includes('b23.tv')
-        || checkStr.includes('bilibili')
-        || /\b(?:[mM][lL]|[aA][uU]|[aA][mM]|[rR][lL])\d+\b/.test(checkStr)
+    let message = rawMessage
+    if (message.length > MAX_MESSAGE_LENGTH) {
+        logger.logEvent('warn', 'LINK', scope, 'message-truncated', {
+            groupId,
+            originalLength: message.length,
+            truncatedLength: MAX_MESSAGE_LENGTH
+        })
+        message = message.substring(0, MAX_MESSAGE_LENGTH)
+    }
 
-    // 外部平台（抖音 / 小红书）域名门控，独立变量避免污染 hasBilibiliDomain 的语义
-    const hasExternalPlatformDomain = checkStr.includes('douyin.com')
-        || checkStr.includes('iesdouyin.com')
-        || checkStr.includes('xhslink.com')
-        || checkStr.includes('xhslink.cn')
-        || checkStr.includes('xiaohongshu.com')
+    const normalizedMessage = normalizeMarkdownLinks(message)
+    const { urlTokens, plainText } = extractUrlSpans(normalizedMessage)
+    const urlTokenInfos = urlTokens.map((token) => buildTokenInfo(token)).filter(Boolean)
 
-    if (!hasBilibiliDomain && !hasExternalPlatformDomain) {
+    const hasKnownPlatformLink = urlTokenInfos.some((tokenInfo) => isKnownPlatformUrl(tokenInfo))
+    const hasBilibiliContext = /bilibili|b23\.tv|bili2233\.cn/i.test(normalizedMessage)
+    const hasBareCode = hasStandaloneBareCode(plainText)
+
+    if (!hasKnownPlatformLink && !hasBilibiliContext && !hasBareCode) {
         if (!silent) {
             logger.logEvent('debug', 'LINK', scope, 'extract-skipped', {
                 groupId,
@@ -83,32 +104,20 @@ function extractLinksFromMessage(rawMessage, groupId, traceContext = null, optio
         return []
     }
 
-    if (rawMessage.length > MAX_MESSAGE_LENGTH) {
-        logger.logEvent('warn', 'LINK', scope, 'message-truncated', {
-            groupId,
-            originalLength: rawMessage.length,
-            truncatedLength: MAX_MESSAGE_LENGTH
-        })
-        rawMessage = rawMessage.substring(0, MAX_MESSAGE_LENGTH)
+    const links = []
+
+    // 第一通道：所有 URL 统一走 WHATWG URL 结构化路由，绝不回落到纯文本正则扫描。
+    for (const tokenInfo of urlTokenInfos) {
+        const structuredResult = parseStructuredToken(tokenInfo, groupId)
+        appendUniqueLink(links, structuredResult.link)
     }
 
-    const links = []
-    const tokenInfos = normalizeMarkdownLinks(rawMessage)
-        .split(/\s+/)
-        .map((token) => buildTokenInfo(token))
-        .filter(Boolean)
-
-    for (const tokenInfo of tokenInfos) {
-        const structuredResult = parseStructuredToken(tokenInfo, groupId)
-        if (structuredResult.handled) {
-            appendUniqueLink(links, structuredResult.link)
-            continue
-        }
-
-        const regexLinks = parseRegexToken(tokenInfo, groupId)
-        for (const link of regexLinks) {
-            appendUniqueLink(links, link)
-        }
+    // 第二通道：仅在剔除全部 URL 后的纯文本中识别独立短码（AU/AM/RL/ML 及 B 站语境下的 BV/av）。
+    const bareCodeLinks = parseBareCodes(plainText, groupId, {
+        allowVideoIds: hasBilibiliContext
+    })
+    for (const link of bareCodeLinks) {
+        appendUniqueLink(links, link)
     }
 
     if (!silent) {
