@@ -31,8 +31,11 @@ function buildPlayUrl(uri) {
 function fetchJson(url) {
     return new Promise((resolve, reject) => {
         const req = https.get(url, { headers: HEADERS, timeout: 10000 }, (res) => {
-            let body = ''
-            res.on('data', (chunk) => { body += chunk })
+            const chunks = []
+            res.on('data', (chunk) => {
+                chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk), 'utf8'))
+            })
+            res.on('error', reject)
             res.on('end', () => {
                 if (res.statusCode !== 200) {
                     const error = new Error(`douyin detail HTTP ${res.statusCode}`)
@@ -41,7 +44,7 @@ function fetchJson(url) {
                     return
                 }
                 try {
-                    resolve(JSON.parse(body))
+                    resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')))
                 } catch (e) {
                     reject(new Error(`douyin detail JSON parse failed: ${e.message}`))
                 }

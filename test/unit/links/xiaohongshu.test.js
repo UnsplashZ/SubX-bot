@@ -1,9 +1,12 @@
 'use strict'
 
 const assert = require('assert')
+const https = require('https')
+const { EventEmitter } = require('events')
 
 const linkHandler = require('../../../src/handlers/linkHandler')
 const {
+    fetchXhsContent,
     extractInitialState,
     normalizeNote,
     extractVideoUrl,
@@ -309,6 +312,53 @@ describe('xhs extractNoteId', function () {
     it('非法 redirectPath 返回 null', function () {
         const loginUrl = `https://www.xiaohongshu.com/login?redirectPath=${encodeURIComponent('https://example.com/not-xhs')}`
         assert.strictEqual(extractNoteId(loginUrl), null)
+    })
+
+    it('多字节 UTF-8 中文跨 TCP 分片时不会解码乱码', async function () {
+        const originalGet = https.get
+        const html = `<html><body><script>window.__INITIAL_STATE__=${JSON.stringify({
+            note: {
+                noteDetailMap: {
+                    [NOTE_ID]: {
+                        note: {
+                            noteId: NOTE_ID,
+                            type: 'normal',
+                            title: '北京汤泉对比😂',
+                            desc: '中文跨分片测试：梅西球迷的一生之敌！',
+                            user: { nickname: '测试作者', avatar: '' },
+                            imageList: []
+                        }
+                    }
+                }
+            }
+        })}</script></body></html>`
+        const rawBuf = Buffer.from(html, 'utf8')
+        const splitAt = rawBuf.indexOf(Buffer.from('北京汤泉', 'utf8')) + 1
+
+        https.get = (_url, _options, callback) => {
+            const response = new EventEmitter()
+            response.statusCode = 200
+            response.headers = {}
+            response.resume = () => {}
+            const req = new EventEmitter()
+            req.destroy = () => {}
+            process.nextTick(() => {
+                callback(response)
+                response.emit('data', rawBuf.subarray(0, splitAt))
+                response.emit('data', rawBuf.subarray(splitAt))
+                response.emit('end')
+            })
+            return req
+        }
+
+        try {
+            const data = await fetchXhsContent(NOTE_ID, '?xsec_token=T')
+            assert.strictEqual(data.title, '北京汤泉对比😂')
+            assert.strictEqual(data.desc, '中文跨分片测试：梅西球迷的一生之敌！')
+            assert.ok(!data.title.includes('\uFFFD') && !data.desc.includes('\uFFFD'))
+        } finally {
+            https.get = originalGet
+        }
     })
 })
 

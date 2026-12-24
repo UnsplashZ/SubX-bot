@@ -228,6 +228,43 @@ describe('douyin service helpers', function () {
             https.get = originalGet
         }
     })
+
+    it('多字节 UTF-8 中文跨 TCP 分片时不会解码乱码', async function () {
+        const originalGet = https.get
+        const payload = JSON.stringify({
+            status_code: 0,
+            aweme_detail: {
+                aweme_id: '7650834539283862457',
+                share_info: { share_desc: '《挂科者联盟》😂 中文跨分片测试' },
+                author: { nickname: '寻海明', avatar_thumb: { url_list: [] } },
+                video: { duration: 10000, play_addr: { uri: 'v1' }, cover: { url_list: [] } }
+            }
+        })
+        const rawBuf = Buffer.from(payload, 'utf8')
+        const splitAt = rawBuf.indexOf(Buffer.from('挂科者联盟', 'utf8')) + 2
+
+        https.get = (_url, _options, callback) => {
+            const response = new (require('events').EventEmitter)()
+            response.statusCode = 200
+            const req = new (require('events').EventEmitter)()
+            req.destroy = () => {}
+            process.nextTick(() => {
+                callback(response)
+                response.emit('data', rawBuf.subarray(0, splitAt))
+                response.emit('data', rawBuf.subarray(splitAt))
+                response.emit('end')
+            })
+            return req
+        }
+
+        try {
+            const data = await fetchDouyinContent('https://www.douyin.com/video/7650834539283862457')
+            assert.strictEqual(data.title, '《挂科者联盟》😂 中文跨分片测试')
+            assert.ok(!data.title.includes('\uFFFD'))
+        } finally {
+            https.get = originalGet
+        }
+    })
 })
 
 describe('douyinShort handler', function () {

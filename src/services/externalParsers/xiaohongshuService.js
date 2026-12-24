@@ -20,6 +20,7 @@ function fetchHtml(url, headers) {
         const req = https.get(url, { headers, timeout: 12000 }, (res) => {
             // 跟随 302，但只允许小红书域名跳转，并正确处理相对 Location。
             if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+                res.resume()
                 const loc = new URL(res.headers.location, url)
                 const hostname = loc.hostname.toLowerCase()
                 if (hostname === 'xiaohongshu.com' || hostname.endsWith('.xiaohongshu.com')) {
@@ -31,13 +32,17 @@ function fetchHtml(url, headers) {
             }
 
             if (res.statusCode >= 400) {
+                res.resume()
                 reject(new Error(`xhs HTTP ${res.statusCode}`))
                 return
             }
 
-            let body = ''
-            res.on('data', (chunk) => { body += chunk })
-            res.on('end', () => resolve(body))
+            const chunks = []
+            res.on('data', (chunk) => {
+                chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk), 'utf8'))
+            })
+            res.on('error', reject)
+            res.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')))
         })
         req.on('timeout', () => { req.destroy(); reject(new Error('xhs fetch timeout')) })
         req.on('error', reject)
