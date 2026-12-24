@@ -10,15 +10,16 @@ const DESIGN_SYSTEM = {
         small: '16px'            // 小字
     },
     
-    // 统一圆角
+    // 统一圆角（superellipse(1.6) 切点补偿系数 1.433 = (√2 - 1) / (√2 * (1 - 2^(-1/2^1.6)))）
     cornerShape: 'superellipse(1.6)',
+    cornerOffsetFactor: 1.433,
     radius: {
-        xs: '6px',
-        sm: '8px',
-        md: '12px',
-        lg: '16px',
-        card: '24px',
-        container: '44px'
+        xs: '9px',
+        sm: '12px',
+        md: '18px',
+        lg: '24px',
+        card: '36px',
+        container: '64.66px'
     },
     
     // 统一间距
@@ -81,13 +82,14 @@ function generateUnifiedCSS(colorData, viewport, options = {}) {
 
                 /* 统一圆角 */
                 --corner-shape: ${DESIGN_SYSTEM.cornerShape};
+                --corner-offset-factor: ${DESIGN_SYSTEM.cornerOffsetFactor};
                 --radius-xs: ${DESIGN_SYSTEM.radius.xs};
                 --radius-sm: ${DESIGN_SYSTEM.radius.sm};
                 --radius-md: ${DESIGN_SYSTEM.radius.md};
                 --radius-lg: ${DESIGN_SYSTEM.radius.lg};
                 --radius-card: ${DESIGN_SYSTEM.radius.card};
-                --radius-container: calc(var(--radius-card) + var(--spacing-container));
-                --radius-inset: calc(var(--radius-lg) - var(--spacing-inset));
+                --radius-container: calc(var(--radius-card) + var(--spacing-container) * var(--corner-offset-factor));
+                --radius-inset: calc(var(--radius-lg) - var(--spacing-inset) * var(--corner-offset-factor));
 
                 /* 统一阴影 */
                 --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.06);

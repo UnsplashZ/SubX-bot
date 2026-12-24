@@ -9,7 +9,8 @@ describe('help card image rendering', () => {
     it('shares the outer corners and derives the platform item radius from its inset', () => {
         const html = buildHelpCardHtml('user')
         assert.ok(html.includes('--corner-shape: superellipse(1.6);'))
-        assert.ok(html.includes('--radius-container: calc(var(--radius-card) + var(--spacing-container));'))
+        assert.ok(html.includes('--corner-offset-factor: 1.433;'))
+        assert.ok(html.includes('--radius-container: calc(var(--radius-card) + var(--spacing-container) * var(--corner-offset-factor));'))
         assert.doesNotMatch(html, /border-radius:\s*(36|20)px/)
         assert.match(html, /\.cmd-item\s*\{[^}]*border-radius: var\(--radius-md\)/)
         assert.match(html, /\.platform-group\s*\{[^}]*padding: var\(--spacing-inset\)[^}]*border-radius: var\(--radius-lg\)/)

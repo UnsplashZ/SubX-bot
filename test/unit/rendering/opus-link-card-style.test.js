@@ -2,6 +2,7 @@
 'use strict'
 
 const assert = require('assert')
+const { DESIGN_SYSTEM } = require('../../../src/utils/designSystem')
 const { generateCSS } = require('../../../src/services/imageGenerator/core/theme')
 
 function buildCss() {
@@ -65,7 +66,7 @@ function testOpusLinkCardHeightEnvelope() {
     assert.ok(coverImgRule.includes('width: auto;'), '引用链接卡图片宽度应按原始比例自适应')
     assert.ok(coverImgRule.includes('height: 100%;'), '引用链接卡图片高度应填满卡片容器')
     assert.ok(coverImgRule.includes('aspect-ratio: auto;'), '引用链接卡图片应显式使用原图比例')
-    assert.ok(coverImgRule.includes('border-radius: 12px;'), '引用链接卡图片应补显式圆角')
+    assert.ok(coverImgRule.includes(`border-radius: ${DESIGN_SYSTEM.radius.md};`), '引用链接卡图片应补显式圆角')
     assert.ok(coverImgRule.includes('background: transparent;'), '引用链接卡图片圆角外露部分应透出卡片底色')
     assert.ok(!coverImgRule.includes('object-fit:'), '引用链接卡图片不应依赖 object-fit 进行裁切')
     assert.ok(!coverImgRule.includes('min-width:'), '引用链接卡图片不应保留额外最小宽度限制')

@@ -2,6 +2,7 @@
 'use strict'
 
 const assert = require('assert')
+const { DESIGN_SYSTEM } = require('../../../src/utils/designSystem')
 const { generateCSS } = require('../../../src/services/imageGenerator/core/theme')
 
 function buildCss() {
@@ -60,7 +61,7 @@ function testCompactEmbeddedResourceCardImagePreservesAspectRatio() {
     assert.ok(coverImgRule.includes('width: auto;'), 'common 小卡图片应按原始比例计算宽度')
     assert.ok(coverImgRule.includes('height: 100%;'), 'common 小卡图片应拉伸到封面容器高度')
     assert.ok(coverImgRule.includes('aspect-ratio: auto;'), 'common 小卡图片应显式使用原图比例而不是继承 16:9')
-    assert.ok(coverImgRule.includes('border-radius: 12px;'), 'common 小卡图片应补显式圆角')
+    assert.ok(coverImgRule.includes(`border-radius: ${DESIGN_SYSTEM.radius.md};`), 'common 小卡图片应补显式圆角')
     assert.ok(coverImgRule.includes('background: transparent;'), 'common 小卡图片圆角外露部分应透出卡片底色')
     assert.ok(!coverImgRule.includes('object-fit:'), 'common 小卡图片不应依赖 object-fit 进行裁切')
     assert.ok(!coverImgRule.includes('min-width:'), 'common 小卡图片不应保留额外最小宽度限制')

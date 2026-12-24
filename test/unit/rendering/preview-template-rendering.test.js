@@ -207,12 +207,14 @@ describe('preview template rendering', function () {
             })
             const continuous = 'superellipse(1.6)'
             assert.strictEqual(corners.padding, '20px')
-            assert.deepStrictEqual(corners.container, ['44px', continuous])
+            assert.ok(Math.abs(parseFloat(corners.container[0]) - (36 + 20 * 1.433)) < 0.1, `container radius: ${corners.container[0]}`)
+            assert.strictEqual(corners.container[1], continuous)
             assert.deepStrictEqual(corners.before, corners.container)
             assert.deepStrictEqual(corners.after, corners.container)
-            assert.deepStrictEqual(corners.card, ['24px', continuous])
-            assert.deepStrictEqual(corners.tile, ['16px', continuous])
-            assert.deepStrictEqual(corners.more, ['6px', continuous])
+            assert.deepStrictEqual(corners.card, ['36px', continuous])
+            assert.deepStrictEqual(corners.tile, ['24px', continuous])
+            assert.ok(Math.abs(parseFloat(corners.more[0]) - (24 - 10 * 1.433)) < 0.1, `more radius: ${corners.more[0]}`)
+            assert.strictEqual(corners.more[1], continuous)
             for (const [key, radius] of [['avatar', '50%'], ['pill', '999px'], ['dot', '50%']]) {
                 assert.strictEqual(corners[key][0], radius, key)
                 assert.ok(['round', 'superellipse(1)'].includes(corners[key][1]), key)
